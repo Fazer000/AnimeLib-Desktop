@@ -85,6 +85,7 @@ export class QualityManager {
     player: Player,
     kodikLinks?: KodikVideoLinks | null,
     episodeId?: number,
+    offlineOnly = false,
   ): void {
     const options: QualityOption[] = [];
     this.dropPolicy();
@@ -119,25 +120,14 @@ export class QualityManager {
           timecode: mergeDownloadTimecodes(episode.timecode, kodikTimecode),
         });
       });
-
-      options.sort((a, b) => {
-        const qualityA = parseInt(a.value.replace('p', ''), 10);
-        const qualityB = parseInt(b.value.replace('p', ''), 10);
-        return qualityB - qualityA;
-      });
-
-      this.qualityOptions = options;
-      this.selectedQuality = options[0].value;
-      this.config.onSelectedQualityChange?.(this.selectedQuality);
-      this.config.onQualityOptionsChange?.(options);
-      this.emitMode();
-      log.debug('Using offline sources:', options.length);
-      return;
     }
 
-    if (player.player === 'Animelib' && player.video?.quality) {
+    const offlineValues = new Set(options.map((option) => option.value));
+
+    if (!offlineOnly && player.player === 'Animelib' && player.video?.quality) {
       player.video.quality.forEach((quality) => {
-        if (!quality.href) {
+        const value = `${quality.quality}p`;
+        if (!quality.href || offlineValues.has(value)) {
           return;
         }
 
@@ -145,8 +135,8 @@ export class QualityManager {
           this.buildAnimelibUrls(quality.href, player.video_domain);
 
         options.push({
-          label: `${quality.quality}p`,
-          value: `${quality.quality}p`,
+          label: value,
+          value,
           src: primaryUrl,
           fallbackSrc: fallbackUrl,
           fallbackSrc2: fallbackUrl2,
@@ -154,17 +144,19 @@ export class QualityManager {
         });
       });
     } else if (
+      !offlineOnly &&
       player.player === 'Kodik' &&
       kodikLinks?.success &&
       kodikLinks.data
     ) {
       Object.entries(kodikLinks.data).forEach(([quality, sources]) => {
-        if (sources.length > 0) {
+        const value = `${quality}p`;
+        if (sources.length > 0 && !offlineValues.has(value)) {
           const source = resolveKodikSource(sources[0].src);
 
           options.push({
-            label: `${quality}p`,
-            value: `${quality}p`,
+            label: value,
+            value,
             src: source.src,
             fallbackSrc: source.fallbackSrc || undefined,
             type: source.type,
@@ -185,7 +177,10 @@ export class QualityManager {
 
     if (options.length > 0) {
       const values = options.map((option) => option.value);
-      if (this.isAuto()) {
+      const preferredOffline = values.find((value) => offlineValues.has(value));
+      if (preferredOffline) {
+        this.selectedQuality = preferredOffline;
+      } else if (this.isAuto()) {
         this.policy = new AutoQualityPolicy(values, this.ceiling);
         this.selectedQuality = this.policy.initial(
           this.sizeCap(values),
@@ -195,6 +190,8 @@ export class QualityManager {
         this.selectedQuality = pickManualQuality(values, this.preference);
       }
       this.config.onSelectedQualityChange?.(this.selectedQuality);
+    } else {
+      this.selectedQuality = '';
     }
 
     this.config.onQualityOptionsChange?.(options);
@@ -218,9 +215,10 @@ export class QualityManager {
       return choice;
     }
 
-    if (this.isOfflineSource()) {
+    const offlineQuality = this.findOfflineQuality();
+    if (offlineQuality) {
       this.emitMode();
-      return values[0] ?? null;
+      return offlineQuality.value;
     }
 
     this.policy = new AutoQualityPolicy(values, this.ceiling);
@@ -263,15 +261,15 @@ export class QualityManager {
     return this.preference === AUTO_QUALITY;
   }
 
-  /** Играет ли скачанная копия: выбирать «Авто» не из чего */
-  private isOfflineSource(): boolean {
-    return this.qualityOptions.some((option) =>
+  /** Находит скачанное качество с наибольшим разрешением. */
+  private findOfflineQuality(): QualityOption | undefined {
+    return this.qualityOptions.find((option) =>
       option.label.endsWith('(оффлайн)'),
     );
   }
 
   getModeState(): QualityModeState {
-    const available = !this.isOfflineSource();
+    const available = !this.findOfflineQuality();
     return {
       auto: available && this.isAuto(),
       available,

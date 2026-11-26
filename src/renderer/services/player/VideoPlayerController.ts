@@ -1,5 +1,5 @@
 import { Player, KodikVideoLinks } from '../../api/animeApi';
-import { ShakaPlayerManager } from './ShakaPlayerManager';
+import { ShakaPlayerManager, type QualityOption } from './ShakaPlayerManager';
 import { VideoStateManager } from './VideoStateManager';
 import { QualityManager, QualityModeState } from './QualityManager';
 import {
@@ -360,6 +360,7 @@ export class VideoPlayerController {
       options.player,
       options.kodikLinks,
       options.episodeId,
+      Boolean(options.offlineAnimeId),
     );
 
     this.subtitlesManager.setTracks(options.player);
@@ -389,21 +390,26 @@ export class VideoPlayerController {
     );
     if (token !== this.qualitySwitchToken) return;
 
-    const thumbnailSource =
-      pickThumbnailSource(this.qualityManager.getQualityOptions()) ||
-      this.videoElement?.src;
-
-    if (loaded && thumbnailSource) {
-      this.thumbnailManager.loadVideo(thumbnailSource);
-    }
-
     if (loaded) {
-      this.offlineGuard.watch(qualityOption.src);
+      this.updatePlaybackSource(qualityOption);
       this.qualityManager.noteSwitched(qualityOption.value);
     }
 
     this.savedTime = 0;
     this.shouldAutoPlay = false;
+  }
+
+  /** Обновляет превью и наблюдение за файлом активного источника. */
+  private updatePlaybackSource(option: QualityOption): void {
+    const prefix = `${OFFLINE_SCHEME}://`;
+    const offline = option.src.startsWith(prefix);
+    const sources = this.qualityManager
+      .getQualityOptions()
+      .filter(({ src }) => src.startsWith(prefix) === offline);
+    const thumbnailSource =
+      pickThumbnailSource(sources) || this.videoElement?.src;
+    if (thumbnailSource) this.thumbnailManager.loadVideo(thumbnailSource);
+    this.offlineGuard.watch(option.src);
   }
 
   /**
@@ -504,13 +510,14 @@ export class VideoPlayerController {
 
     this.qualitySwitchToken += 1;
     const token = this.qualitySwitchToken;
+    this.qualityPreload?.abort();
+    this.qualityPreload = null;
 
     const canPreload =
       qualityOption.type !== 'hls' &&
       !qualityOption.src.startsWith(`${OFFLINE_SCHEME}://`);
 
     if (canPreload) {
-      this.qualityPreload?.abort();
       const preload = new AbortController();
       this.qualityPreload = preload;
       await preloadProgressiveSource(
@@ -524,13 +531,18 @@ export class VideoPlayerController {
     }
 
     const state = this.stateManager.getState();
+    const onlinePlayer = !this.currentPlayerData?.offlineAnimeId;
     beforeSwitch?.();
+    if (onlinePlayer) this.offlineGuard.reset();
 
-    return this.shakaManager.loadVideo(
+    const loaded = await this.shakaManager.loadVideo(
       qualityOption,
       state.currentTime || 0,
       state.isPlaying,
     );
+    if (token !== this.qualitySwitchToken) return false;
+    if (loaded && onlinePlayer) this.updatePlaybackSource(qualityOption);
+    return loaded;
   }
 
   /** Останавливает источник, сохраняя позицию для смены озвучки. */

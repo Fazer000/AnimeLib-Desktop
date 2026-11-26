@@ -1,5 +1,6 @@
 /** Проверки выбора источников и качества. */
 import type { Player, KodikVideoLinks } from '../renderer/api/animeApi';
+import { QUALITY_PREFERENCE_STORAGE_KEY } from '../constants';
 
 const findEpisodes = jest.fn(() => [] as unknown[]);
 
@@ -32,7 +33,8 @@ const kodikLinks = (
 
 describe('QualityManager: сборка вариантов', () => {
   beforeEach(() => findEpisodes.mockReturnValue([]));
-  it('uses the real height and FF label of an enhanced local copy', () => {
+  afterEach(() => localStorage.removeItem(QUALITY_PREFERENCE_STORAGE_KEY));
+  it('показывает фактическое разрешение копии Frame Forge и исходное качество', () => {
     findEpisodes.mockReturnValue([
       {
         playerId: 1,
@@ -53,7 +55,9 @@ describe('QualityManager: сборка вариантов', () => {
         src: expect.stringContaining('enhanced.bin'),
         fallbackSrc: undefined,
       }),
+      expect.objectContaining({ value: '720p', label: '720p' }),
     ]);
+    expect(manager.getSelectedQuality()).toBe('1440p');
   });
 
   it('сортирует качества по убыванию и выбирает лучшее', () => {
@@ -123,7 +127,7 @@ describe('QualityManager: сборка вариантов', () => {
     expect(manager.hasOptions()).toBe(false);
   });
 
-  it('оффлайн-копии вытесняют сетевые варианты', () => {
+  it('в оффлайн-плеере доступны только скачанные варианты', () => {
     findEpisodes.mockReturnValue([
       { playerId: 1, quality: '720p', fileName: 'a.mp4', playlistFileName: '' },
       {
@@ -135,11 +139,58 @@ describe('QualityManager: сборка вариантов', () => {
     ]);
     const manager = new QualityManager();
 
-    manager.createQualityOptions(animelibPlayer([480]), null, 55);
+    manager.createQualityOptions(animelibPlayer([480]), null, 55, true);
 
     const options = manager.getQualityOptions();
     expect(options.map((o) => o.value)).toEqual(['1080p', '720p']);
     expect(options[0].label).toContain('оффлайн');
+  });
+
+  it('в онлайн-плеере AnimeLib можно выбрать сетевое качество и вернуться к копии', () => {
+    findEpisodes.mockReturnValue([
+      { playerId: 1, quality: '720p', fileName: 'a.mp4', playlistFileName: '' },
+    ]);
+    const manager = new QualityManager();
+    manager.createQualityOptions(animelibPlayer([480, 720, 1080]), null, 55);
+
+    expect(manager.getQualityOptions().map(({ label }) => label)).toEqual([
+      '1080p',
+      '720p (оффлайн)',
+      '480p',
+    ]);
+    expect(manager.getSelectedQuality()).toBe('720p');
+    expect(manager.choose('1080p')).toBe('1080p');
+    expect(manager.setSelectedQuality('1080p')).toBe(true);
+    expect(manager.getSelectedQualityOption()?.src).toMatch(/^https:/);
+    expect(manager.choose('720p')).toBe('720p');
+    expect(manager.setSelectedQuality('720p')).toBe(true);
+    expect(manager.getSelectedQualityOption()?.src).toContain('a.mp4');
+  });
+
+  it('добавляет в онлайн-меню Kodik сетевое качество рядом с локальным HLS', () => {
+    findEpisodes.mockReturnValue([
+      {
+        playerId: 2,
+        quality: '720p',
+        fileName: 'k.ts',
+        playlistFileName: 'k.m3u8',
+      },
+    ]);
+    const manager = new QualityManager();
+    manager.createQualityOptions(
+      { id: 2, player: 'Kodik' } as Player,
+      kodikLinks({
+        '360': [{ src: '//example.test/360.mp4:hls:m', type: 'video/mp4' }],
+        '720': [{ src: '//example.test/720.mp4:hls:m', type: 'video/mp4' }],
+      }),
+      55,
+    );
+
+    expect(manager.getQualityOptions()).toEqual([
+      expect.objectContaining({ label: '720p (оффлайн)', type: 'hls' }),
+      expect.objectContaining({ label: '360p', type: 'progressive' }),
+    ]);
+    expect(manager.getSelectedQuality()).toBe('720p');
   });
 
   it('для скачанной копии «Авто» недоступно', () => {
