@@ -119,7 +119,7 @@ function PlayerSidebarRefactored({
               fontWeight: 600,
             }}
           >
-            Плеер
+            Источник
           </Typography>
 
           <ControlTooltip title="Горячие клавиши" placement="left">
