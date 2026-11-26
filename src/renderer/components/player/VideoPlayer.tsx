@@ -159,6 +159,7 @@ interface VideoPlayerProps {
 }
 
 interface VideoPlayerRef {
+  cancelSourceLoad: () => Promise<void>;
   loadPlayer: (
     player: Player,
     kodikLinks?: KodikVideoLinks | null,
@@ -209,6 +210,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const controllerRef = useRef<VideoPlayerController | null>(null);
+    const sourceLoadRef = useRef(0);
     const pendingLoadRef = useRef<{
       player: Player;
       kodikLinks?: KodikVideoLinks | null;
@@ -592,11 +594,19 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
     useImperativeHandle(
       ref,
       () => ({
+        cancelSourceLoad: async () => {
+          sourceLoadRef.current += 1;
+          pendingLoadRef.current = null;
+          setCurrentPlayerData(null);
+          await controllerRef.current?.cancelSourceLoad();
+        },
         loadPlayer: async (
           player: Player,
           kodikLinks?: KodikVideoLinks | null,
           isFromHint?: boolean,
         ) => {
+          sourceLoadRef.current += 1;
+          const token = sourceLoadRef.current;
           if (!controllerRef.current || !isControllerReady) {
             log.debug(
               'Controller not ready yet, queueing load:',
@@ -641,6 +651,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
             }
           }
 
+          if (token !== sourceLoadRef.current || !controllerRef.current) return;
           setCurrentPlayerData(player);
 
           const currentEpisode = episodes[currentEpisodeIndex];
@@ -656,7 +667,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
             offlineAnimeId: offlineMode ? animeId : undefined,
           });
 
-          if (initialTimecode !== null) {
+          if (token === sourceLoadRef.current && initialTimecode !== null) {
             timecodeAppliedRef.current = true;
             log.debug(
               `Timecode ${initialTimecode}s will be applied by controller`,
@@ -668,6 +679,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
         },
 
         clearPlayer: () => {
+          sourceLoadRef.current += 1;
           log.debug('Clearing player');
           controllerRef.current?.clearPlayer();
           setCurrentPlayerData(null);
@@ -675,6 +687,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
         },
 
         destroyPlayer: async () => {
+          sourceLoadRef.current += 1;
           log.debug('Destroying player (but keeping controller)');
           controllerRef.current?.clearPlayer();
           setCurrentPlayerData(null);

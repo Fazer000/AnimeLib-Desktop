@@ -15,6 +15,8 @@ class ThumbnailGrabber {
 
   private loading: Promise<HTMLVideoElement> | null = null;
 
+  private cancelLoading: (() => void) | null = null;
+
   private readonly canvas: HTMLCanvasElement;
 
   private readonly ctx: CanvasRenderingContext2D | null;
@@ -80,6 +82,7 @@ class ThumbnailGrabber {
    * Освобождает скрытое видео и сетевое соединение
    */
   dispose(): void {
+    this.cancelLoading?.();
     if (this.video) {
       this.video.removeAttribute('src');
       this.video.load();
@@ -110,23 +113,25 @@ class ThumbnailGrabber {
         'display:none;position:absolute;pointer-events:none;';
 
       const fail = () => {
+        // eslint-disable-next-line no-use-before-define
+        clearTimeout(timer);
+        this.cancelLoading = null;
+        video.removeAttribute('src');
+        video.load();
         video.remove();
         if (this.src === src) this.loading = null;
         reject(new Error('Seek video load error'));
       };
 
       const timer = setTimeout(fail, THUMBNAIL_SEEK_TIMEOUT_MS);
+      this.cancelLoading = fail;
 
       video.addEventListener(
         'loadedmetadata',
         () => {
           clearTimeout(timer);
-
-          if (this.src !== src) {
-            video.remove();
-            reject(new Error('Source changed'));
-            return;
-          }
+          if (this.cancelLoading !== fail) return;
+          this.cancelLoading = null;
 
           this.video = video;
           resolve(video);
@@ -137,8 +142,7 @@ class ThumbnailGrabber {
       video.addEventListener(
         'error',
         () => {
-          clearTimeout(timer);
-          fail();
+          if (this.cancelLoading === fail) fail();
         },
         { once: true },
       );

@@ -340,6 +340,7 @@ function PlayerSidebarRefactored({
               justifyContent: 'center',
               alignItems: 'center',
               backgroundColor: `rgba(${theme.palette.customColors.overlayRgb}, 0.8)`,
+              pointerEvents: 'none',
               zIndex: 10,
             }}
           >

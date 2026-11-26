@@ -1,5 +1,5 @@
 import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { animeApi, Episode, KodikVideoLinks, Player } from '../../api/animeApi';
+import { animeApi, Episode, Player } from '../../api/animeApi';
 import { PlayerSelectionManager } from '../../services/player';
 import { offlineCatalog } from '../../services/offline';
 import type { VideoPlayerRef } from '../../components/player/VideoPlayer';
@@ -40,61 +40,44 @@ export function useEpisodePlayers({
   const [show404, setShow404] = useState<boolean>(false);
 
   const requestIdRef = useRef<number>(0);
+  const sourceRequestRef = useRef(0);
   const playerLoadedRef = useRef<boolean>(false);
   const onEpisodeAppliedRef = useRef(onEpisodeApplied);
   onEpisodeAppliedRef.current = onEpisodeApplied;
 
-  const loadKodikLinks = useCallback(
-    async (kodikSrc: string): Promise<KodikVideoLinks | null> => {
-      setLoading(true);
-      setKodikError(false);
-      try {
-        const data = await animeApi.getKodikVideoLinks(kodikSrc);
-        log.debug('Loaded Kodik links:', data.success);
-        if (!data.success) {
-          setKodikError(true);
-          return null;
-        }
-        return data;
-      } catch (err) {
-        log.error('Error loading Kodik links:', err);
-        setKodikError(true);
-        return null;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
-  );
-
-  /** Отдаёт источник плееру */
+  /** Останавливает прежний источник и применяет только последний выбор. */
   const loadIntoPlayer = useCallback(
     async (player: Player, shouldAutoplay = false): Promise<void> => {
+      sourceRequestRef.current += 1;
+      const token = sourceRequestRef.current;
       const target = videoPlayerRef.current;
-      if (!target) {
-        return;
-      }
+      if (!target) return;
 
-      if (player.player !== KODIK || !player.src) {
-        log.debug('Loading non-Kodik player:', player.team.name);
-        target.loadPlayer(player, null, shouldAutoplay);
-        return;
-      }
+      const stopped = target.cancelSourceLoad();
+      const kodikSrc = player.player === KODIK ? player.src : undefined;
+      setLoading(Boolean(kodikSrc));
+      setKodikError(false);
 
-      const requestId = requestIdRef.current;
-      log.debug('Loading Kodik player');
-      const kodikData = await loadKodikLinks(player.src);
-
-      if (requestId !== requestIdRef.current) {
-        log.debug('Stale Kodik links ignored');
-        return;
-      }
-
-      if (kodikData) {
+      try {
+        const [kodikData] = await Promise.all([
+          kodikSrc ? animeApi.getKodikVideoLinks(kodikSrc) : null,
+          stopped,
+        ]);
+        if (token !== sourceRequestRef.current) return;
+        if (kodikData && !kodikData.success) {
+          setKodikError(true);
+          return;
+        }
         target.loadPlayer(player, kodikData, shouldAutoplay);
+      } catch (error) {
+        if (token !== sourceRequestRef.current) return;
+        log.error('Не удалось переключить источник', error);
+        if (kodikSrc) setKodikError(true);
+      } finally {
+        if (token === sourceRequestRef.current) setLoading(false);
       }
     },
-    [videoPlayerRef, loadKodikLinks],
+    [videoPlayerRef],
   );
 
   const loadEpisodePlayers = useCallback(
@@ -133,11 +116,11 @@ export function useEpisodePlayers({
   useEffect(() => {
     if (!ready) {
       log.debug('Waiting for bookmark check before loading episode...');
-      return;
+      return undefined;
     }
 
     if (!episode) {
-      return;
+      return undefined;
     }
 
     requestIdRef.current += 1;
@@ -148,11 +131,17 @@ export function useEpisodePlayers({
 
     setSelectedPlayer(null);
     setSelectedPlayerType('');
+    setPlayers([]);
+    setLoading(false);
     playerLoadedRef.current = false;
 
     onEpisodeAppliedRef.current(episode);
 
     loadEpisodePlayers(episode.id, requestId);
+    return () => {
+      requestIdRef.current += 1;
+      sourceRequestRef.current += 1;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [episode?.id, ready, loadEpisodePlayers]);
 

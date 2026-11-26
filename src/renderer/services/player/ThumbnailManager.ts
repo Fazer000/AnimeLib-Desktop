@@ -160,16 +160,21 @@ class ThumbnailManager {
     this.reset();
   }
 
+  /** Прекращает чтение миниатюр прежнего источника. */
+  clearSource(): void {
+    this.reset();
+    this.videoSrc = null;
+    this.hoverGrabber.setSource(null);
+    this.precacheGrabber.setSource(null);
+    this.keyframeSource?.dispose();
+    this.keyframeSource = null;
+  }
+
   destroy(): void {
     log.debug('Destroying');
     this.isDestroyed = true;
-    this.reset();
-    this.hoverGrabber.dispose();
-    this.precacheGrabber.dispose();
-    this.keyframeSource?.dispose();
-    this.keyframeSource = null;
+    this.clearSource();
     this.setPlaybackBuffering(false);
-    this.videoSrc = null;
   }
 
   /**

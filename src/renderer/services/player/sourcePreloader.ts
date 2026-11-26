@@ -10,7 +10,9 @@ export function preloadProgressiveSource(
   src: string,
   time: number,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
   return new Promise((resolve) => {
     const video = document.createElement('video');
     video.muted = true;
@@ -18,14 +20,21 @@ export function preloadProgressiveSource(
     video.crossOrigin = 'anonymous';
 
     let timer = 0;
+    let finished = false;
 
     const finish = (ready: boolean) => {
+      if (finished) return;
+      finished = true;
       window.clearTimeout(timer);
+      // eslint-disable-next-line no-use-before-define
+      signal?.removeEventListener('abort', onAbort);
       video.removeAttribute('src');
       video.load();
       log.debug('Preload finished:', ready);
       resolve(ready);
     };
+
+    const onAbort = () => finish(false);
 
     const checkReady = () => {
       if (!video.seeking && video.readyState >= READY_HAVE_FUTURE_DATA) {
@@ -45,6 +54,7 @@ export function preloadProgressiveSource(
     video.addEventListener('error', () => finish(false), { once: true });
 
     timer = window.setTimeout(() => finish(false), timeoutMs);
+    signal?.addEventListener('abort', onAbort, { once: true });
     video.src = src;
   });
 }

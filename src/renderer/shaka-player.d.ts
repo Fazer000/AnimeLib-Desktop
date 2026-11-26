@@ -40,15 +40,38 @@ declare module 'shaka-player/dist/shaka-player.ui' {
       [key: string]: any;
     }
 
+    interface PreloadManager {
+      waitForFinish(): Promise<void>;
+      destroy(): Promise<void>;
+    }
+
+    enum LoadMode {
+      DESTROYED = 0,
+      NOT_LOADED = 1,
+      MEDIA_SOURCE = 2,
+      SRC_EQUALS = 3,
+    }
+
     interface Player {
       attach(video: HTMLVideoElement): Promise<void>;
-      load(uri: string): Promise<void>;
-      unload(): Promise<void>;
+      load(
+        source: string | PreloadManager,
+        startTime?: number | null,
+        mimeType?: string,
+      ): Promise<void>;
+      preload(
+        uri: string,
+        startTime?: number | null,
+        mimeType?: string,
+      ): Promise<PreloadManager | null>;
+      unload(initializeMediaSource?: boolean): Promise<void>;
+      destroyAllPreloads(): Promise<void>;
       destroy(): Promise<void>;
       configure(config: any): void;
       addEventListener(type: string, listener: (event: any) => void): void;
       removeEventListener(type: string, listener: (event: any) => void): void;
       getNetworkingEngine(): NetworkingEngine | null;
+      getLoadMode(): LoadMode;
       getVariantTracks(): Track[];
       getStats(): any;
       getBufferedInfo(): any;
@@ -57,6 +80,7 @@ declare module 'shaka-player/dist/shaka-player.ui' {
     interface PlayerConstructor {
       new (): Player;
       isBrowserSupported(): boolean;
+      readonly LoadMode: typeof LoadMode;
     }
 
     const Player: PlayerConstructor;

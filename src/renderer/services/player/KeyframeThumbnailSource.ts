@@ -46,6 +46,8 @@ class KeyframeThumbnailSource {
 
   private readonly ctx: CanvasRenderingContext2D | null;
 
+  private readonly requests = new AbortController();
+
   constructor(private readonly src: string) {
     this.url = src;
     this.canvas = document.createElement('canvas');
@@ -111,6 +113,7 @@ class KeyframeThumbnailSource {
 
   dispose(): void {
     this.broken = true;
+    this.requests.abort();
     this.flushWaiters();
 
     if (this.decoder && this.decoder.state !== 'closed') {
@@ -208,14 +211,13 @@ class KeyframeThumbnailSource {
   }
 
   private async requestRange(start: number, end: number): Promise<Uint8Array> {
-    const controller = new AbortController();
     const response = await fetch(this.url, {
       headers: { Range: `bytes=${start}-${end}` },
-      signal: controller.signal,
+      signal: this.requests.signal,
     });
 
     if (response.status !== 206) {
-      controller.abort();
+      await response.body?.cancel();
       const error = new RangeRequestError(
         response.status,
         response.headers.get('Retry-After'),

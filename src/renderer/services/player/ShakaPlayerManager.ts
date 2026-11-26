@@ -5,6 +5,9 @@ import { createLogger } from '../../../shared/logger';
 import type TimeCode from '../../../shared/timecode';
 
 const log = createLogger('ShakaPlayerManager');
+const SHAKA_LOAD_INTERRUPTED = 7000;
+const SHAKA_OPERATION_ABORTED = 7001;
+const HLS_MIME_TYPE = 'application/vnd.apple.mpegurl';
 
 export interface QualityOption {
   label: string;
@@ -39,6 +42,13 @@ export class ShakaPlayerManager {
   private isLoading: boolean = false;
 
   private loadToken: number = 0;
+
+  private sourceDetach: Promise<void> | null = null;
+
+  private hlsPreload: {
+    cancel: () => void;
+    preparation: Promise<shaka.PreloadManager | null>;
+  } | null = null;
 
   private config: ShakaPlayerConfig;
 
@@ -202,7 +212,13 @@ export class ShakaPlayerManager {
       });
 
       this.player.addEventListener('error', (event: any) => {
+        if (this.sourceDetach) return;
         const error = event.detail;
+        if (
+          error.code === SHAKA_LOAD_INTERRUPTED ||
+          error.code === SHAKA_OPERATION_ABORTED
+        )
+          return;
         log.error('Error details:', {
           code: error.code,
           category: error.category,
@@ -327,14 +343,6 @@ export class ShakaPlayerManager {
   }
 
   /**
-   * Отменяет текущую загрузку видео
-   */
-  cancelLoad(): void {
-    this.loadToken += 1;
-    this.setLoading(false);
-  }
-
-  /**
    * Проверяет, не вытеснена ли загрузка более новой
    */
   private isStaleLoad(token: number): boolean {
@@ -365,6 +373,8 @@ export class ShakaPlayerManager {
     this.setLoading(true);
 
     try {
+      if (this.sourceDetach) await this.sourceDetach;
+      if (this.isStaleLoad(token)) return false;
       await this.player.unload();
       if (this.isStaleLoad(token)) {
         return false;
@@ -374,7 +384,11 @@ export class ShakaPlayerManager {
         log.debug('Loading offline file:', qualityOption.src);
 
         if (qualityOption.type === 'hls') {
-          const loaded = await this.loadWithRetry(qualityOption.src, token);
+          const loaded = await this.loadWithRetry(
+            qualityOption.src,
+            token,
+            true,
+          );
 
           if (this.isStaleLoad(token)) {
             return false;
@@ -385,12 +399,14 @@ export class ShakaPlayerManager {
           }
 
           await this.waitForCanPlay();
+          if (this.isStaleLoad(token)) return false;
           this.setLoading(false);
 
           if (savedTime !== undefined && savedTime > 0) {
-            await this.seekWhenReady(savedTime);
+            await this.seekWhenReady(savedTime, token);
           }
 
+          if (this.isStaleLoad(token)) return false;
           if (autoplay) {
             this.videoElement?.play().catch(() => undefined);
           }
@@ -423,7 +439,7 @@ export class ShakaPlayerManager {
         log.debug('Loading HLS:', qualityOption.src);
         log.debug('HLS type detected, using Shaka Player');
 
-        const loaded = await this.loadWithRetry(qualityOption.src, token);
+        const loaded = await this.loadWithRetry(qualityOption.src, token, true);
         if (this.isStaleLoad(token)) {
           return false;
         }
@@ -432,10 +448,11 @@ export class ShakaPlayerManager {
 
           if (
             this.videoElement &&
-            this.videoElement.canPlayType('application/vnd.apple.mpegurl')
+            this.videoElement.canPlayType(HLS_MIME_TYPE)
           ) {
             log.debug('Using native HLS playback');
             await this.player.unload();
+            if (this.isStaleLoad(token)) return false;
             this.videoElement.src = qualityOption.src;
             this.videoElement.load();
             return true;
@@ -472,8 +489,9 @@ export class ShakaPlayerManager {
       this.setLoading(false);
 
       if (savedTime !== undefined && savedTime > 0) {
-        await this.seekWhenReady(savedTime);
+        await this.seekWhenReady(savedTime, token);
       }
+      if (this.isStaleLoad(token)) return false;
 
       if (autoplay && this.videoElement) {
         setTimeout(() => {
@@ -535,7 +553,11 @@ export class ShakaPlayerManager {
   /**
    * Загружает один источник с несколькими попытками
    */
-  private async loadWithRetry(src: string, token: number): Promise<boolean> {
+  private async loadWithRetry(
+    src: string,
+    token: number,
+    hls = false,
+  ): Promise<boolean> {
     // eslint-disable-next-line no-plusplus
     for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
       if (this.isStaleLoad(token)) {
@@ -549,10 +571,12 @@ export class ShakaPlayerManager {
         log.debug('Network engine available:', !!networkEngine);
 
         // eslint-disable-next-line no-await-in-loop
-        await this.player?.load(src);
+        await (hls ? this.loadHls(src, token) : this.player?.load(src));
+        if (this.isStaleLoad(token)) return false;
         log.debug('Successfully loaded:', src);
         return true;
       } catch (error: any) {
+        if (this.isStaleLoad(token)) return false;
         log.error(`Attempt ${attempt} failed:`, {
           code: error.code,
           category: error.category,
@@ -572,6 +596,47 @@ export class ShakaPlayerManager {
       }
     }
     return false;
+  }
+
+  /** Готовит HLS до передачи Shaka, чтобы плейлист можно было отменить. */
+  private async loadHls(src: string, token: number): Promise<void> {
+    const { player } = this;
+    if (!player) return;
+    if (this.videoElement?.canPlayType(HLS_MIME_TYPE)) {
+      await player.load(src, null, HLS_MIME_TYPE);
+      return;
+    }
+
+    let cancel = () => {};
+    const cancelled = new Promise<void>((resolve) => {
+      cancel = resolve;
+    });
+    const preparation = (async () => {
+      const preload = await player.preload(src, null, HLS_MIME_TYPE);
+      if (!preload) return null;
+
+      let ready = false;
+      try {
+        await Promise.race([preload.waitForFinish(), cancelled]);
+        ready = !this.isStaleLoad(token);
+        return ready ? preload : null;
+      } finally {
+        if (!ready) await preload.destroy();
+      }
+    })();
+    const pending = { cancel, preparation };
+    this.hlsPreload = pending;
+
+    try {
+      const preload = await preparation;
+      if (this.isStaleLoad(token)) {
+        await preload?.destroy();
+        return;
+      }
+      await player.load(preload ?? src, null, HLS_MIME_TYPE);
+    } finally {
+      if (this.hlsPreload === pending) this.hlsPreload = null;
+    }
   }
 
   /**
@@ -646,11 +711,15 @@ export class ShakaPlayerManager {
   /**
    * Ожидает готовности видео и выполняет seek
    */
-  private async seekWhenReady(time: number): Promise<void> {
+  private async seekWhenReady(time: number, token: number): Promise<void> {
     if (!this.videoElement) return;
 
     const seek = () => {
-      if (this.videoElement && this.videoElement.readyState >= 1) {
+      if (
+        !this.isStaleLoad(token) &&
+        this.videoElement &&
+        this.videoElement.readyState >= 1
+      ) {
         this.videoElement.currentTime = time;
         log.debug('Restored time to:', time);
       }
@@ -683,24 +752,52 @@ export class ShakaPlayerManager {
   /**
    * Отвязывает источник, прекращая сетевые запросы
    */
-  async detachSource(): Promise<void> {
+  detachSource(): Promise<void> {
     this.loadToken += 1;
     this.setLoading(false);
+    if (this.sourceDetach) return this.sourceDetach;
 
-    if (this.videoElement) {
-      this.videoElement.pause();
-      this.videoElement.removeAttribute('src');
-    }
+    this.sourceDetach = this.releaseSource().finally(() => {
+      this.sourceDetach = null;
+    });
+    return this.sourceDetach;
+  }
 
-    if (this.player) {
-      try {
-        await this.player.unload();
-      } catch (error) {
-        log.error('Detach error:', error);
+  /** Прерывает загрузку и очищает текущий источник. */
+  private async releaseSource(): Promise<void> {
+    const preload = this.hlsPreload;
+    preload?.cancel();
+
+    const video = this.videoElement;
+    if (video) {
+      video.pause();
+      const mode = this.player?.getLoadMode();
+      if (mode !== shaka.Player.LoadMode.MEDIA_SOURCE) {
+        if (
+          mode === shaka.Player.LoadMode.SRC_EQUALS &&
+          video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+        ) {
+          // Пустой src завершает ожидание данных в Shaka через событие error.
+          video.setAttribute('src', '');
+        } else {
+          video.removeAttribute('src');
+        }
+        video.load();
       }
     }
 
-    this.videoElement?.load();
+    try {
+      await this.player?.unload(false);
+      await preload?.preparation.catch(() => undefined);
+      await this.player?.destroyAllPreloads();
+    } catch (error) {
+      log.error('Detach error:', error);
+    }
+
+    if (video?.getAttribute('src') === '') {
+      video.removeAttribute('src');
+      video.load();
+    }
     log.debug('Source detached');
   }
 
@@ -739,6 +836,7 @@ export class ShakaPlayerManager {
    * Уничтожает плеер
    */
   async destroy(): Promise<void> {
+    await this.detachSource();
     log.debug('Destroying player');
 
     if (this.player) {

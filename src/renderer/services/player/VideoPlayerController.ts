@@ -94,7 +94,11 @@ export class VideoPlayerController {
 
   private shouldAutoPlay: boolean = false;
 
+  private sourceResume: { time: number; wasPlaying: boolean } | null = null;
+
   private qualitySwitchToken: number = 0;
+
+  private qualityPreload: AbortController | null = null;
 
   private isNetworkBuffering: boolean = false;
 
@@ -287,8 +291,12 @@ export class VideoPlayerController {
       options.initialTimecode !== undefined && options.initialTimecode > 0;
 
     const state = this.stateManager.getState();
-    const resumeTime = isVoiceChange ? getResumeTime(state.currentTime) : null;
-    const wasPlaying = isVoiceChange && state.isPlaying;
+    const resumeTime = isVoiceChange
+      ? getResumeTime(this.sourceResume?.time ?? state.currentTime)
+      : null;
+    const wasPlaying =
+      isVoiceChange && (this.sourceResume?.wasPlaying ?? state.isPlaying);
+    this.sourceResume = null;
 
     log.debug('Load context:', {
       loadKind,
@@ -363,6 +371,7 @@ export class VideoPlayerController {
    * Загружает видео с текущим качеством
    */
   private async loadCurrentQuality(): Promise<void> {
+    const token = this.qualitySwitchToken;
     const qualityOption = this.qualityManager.getSelectedQualityOption();
     if (!qualityOption) {
       log.error('No quality option available');
@@ -378,6 +387,7 @@ export class VideoPlayerController {
       this.savedTime > 0 ? this.savedTime : undefined,
       this.shouldAutoPlay,
     );
+    if (token !== this.qualitySwitchToken) return;
 
     const thumbnailSource =
       pickThumbnailSource(this.qualityManager.getQualityOptions()) ||
@@ -500,11 +510,16 @@ export class VideoPlayerController {
       !qualityOption.src.startsWith(`${OFFLINE_SCHEME}://`);
 
     if (canPreload) {
+      this.qualityPreload?.abort();
+      const preload = new AbortController();
+      this.qualityPreload = preload;
       await preloadProgressiveSource(
         qualityOption.src,
         this.stateManager.getState().currentTime || 0,
         QUALITY_PRELOAD_TIMEOUT_MS,
+        preload.signal,
       );
+      if (this.qualityPreload === preload) this.qualityPreload = null;
       if (token !== this.qualitySwitchToken) return false;
     }
 
@@ -518,18 +533,37 @@ export class VideoPlayerController {
     );
   }
 
-  /**
-   * Очищает плеер
-   */
+  /** Останавливает источник, сохраняя позицию для смены озвучки. */
+  async cancelSourceLoad(): Promise<void> {
+    if (!this.currentPlayerData) return;
+
+    if (!this.sourceResume) {
+      const state = this.stateManager.getState();
+      this.sourceResume = {
+        time: state.currentTime || this.savedTime,
+        wasPlaying: state.isPlaying || this.shouldAutoPlay,
+      };
+    }
+    this.qualitySwitchToken += 1;
+    this.qualityPreload?.abort();
+    this.offlineGuard.reset();
+    this.thumbnailManager.clearSource();
+    this.qualityManager.reset();
+    await this.shakaManager.detachSource();
+  }
+
+  /** Очищает плеер. */
   clearPlayer(): void {
     log.debug('Clearing player');
 
     this.qualitySwitchToken += 1;
-    this.shakaManager.cancelLoad();
+    this.qualityPreload?.abort();
+    this.shakaManager.detachSource();
     this.offlineGuard.reset();
 
     this.isInitialLoad = true;
     this.savedTime = 0;
+    this.sourceResume = null;
     this.shouldAutoPlay = false;
     this.isNetworkBuffering = false;
     this.lastEmittedBuffering = false;
@@ -540,7 +574,7 @@ export class VideoPlayerController {
       this.videoElement.pause();
     }
 
-    this.thumbnailManager.clearCache();
+    this.thumbnailManager.clearSource();
 
     this.stateManager.reset();
     this.qualityManager.reset();
@@ -688,6 +722,8 @@ export class VideoPlayerController {
   }
 
   async destroy(): Promise<void> {
+    this.qualitySwitchToken += 1;
+    this.qualityPreload?.abort();
     if (this.autoQualityTimer) {
       clearInterval(this.autoQualityTimer);
       this.autoQualityTimer = null;
