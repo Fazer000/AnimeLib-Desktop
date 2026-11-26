@@ -229,8 +229,21 @@ class ThumbnailManager {
     this.isHoverRunning = true;
 
     while (this.hoverTarget !== null) {
+      const { epoch, keyframeSource } = this;
+      if (
+        keyframeSource &&
+        !keyframeSource.isReady() &&
+        !keyframeSource.isBroken() &&
+        !keyframeSource.isCoolingDown()
+      ) {
+        // eslint-disable-next-line no-await-in-loop
+        await keyframeSource.prepare();
+        // eslint-disable-next-line no-continue
+        if (epoch !== this.epoch) continue;
+      }
+
       const time = this.hoverTarget;
-      const { epoch } = this;
+      if (time === null) break;
 
       if (!this.cache.has(time)) {
         try {

@@ -213,6 +213,7 @@ class KeyframeThumbnailSource {
   private async requestRange(start: number, end: number): Promise<Uint8Array> {
     const response = await fetch(this.url, {
       headers: { Range: `bytes=${start}-${end}` },
+      cache: 'no-store',
       signal: this.requests.signal,
     });
 
