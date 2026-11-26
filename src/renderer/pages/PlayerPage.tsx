@@ -68,8 +68,12 @@ interface PlayerPageProps {
   onPlayOffline?: (animeId: string, episodeId?: number) => void;
 }
 
+interface PlayerPageContentProps extends PlayerPageProps {
+  onRefreshPage: (episodeId?: number) => void;
+}
+
 /** Страница плеера: серии и выбор озвучки */
-function PlayerPageRefactored({
+function PlayerPageContent({
   playerUrl,
   animeId,
   onBack,
@@ -79,7 +83,8 @@ function PlayerPageRefactored({
   offlineMode = false,
   initialEpisodeId,
   onPlayOffline,
-}: PlayerPageProps) {
+  onRefreshPage,
+}: PlayerPageContentProps) {
   const { customColors } = useTheme().palette;
   const videoPlayerRef = useRef<VideoPlayerRef>(null);
   const expandedSidebarWidth = offlineMode
@@ -448,7 +453,11 @@ function PlayerPageRefactored({
     >
       <CustomToolbar
         onBack={handleBack}
-        onRefresh={refreshPlayer}
+        onRefresh={() =>
+          onRefreshPage(
+            bookmarkChecked ? episodes[currentEpisodeIndex]?.id : undefined,
+          )
+        }
         onHome={() => {
           log.debug('Home button clicked');
           if (onHome) {
@@ -858,11 +867,37 @@ function PlayerPageRefactored({
   );
 }
 
-PlayerPageRefactored.defaultProps = {
+PlayerPageContent.defaultProps = {
   onHome: undefined,
   onNavigateToUrl: undefined,
   offlineMode: false,
   initialEpisodeId: undefined,
   onPlayOffline: undefined,
 };
-export default PlayerPageRefactored;
+
+/** Перезагружает страницу плеера, сохраняя выбранную серию. */
+function PlayerPage({ initialEpisodeId, ...props }: PlayerPageProps) {
+  const [refresh, setRefresh] = useState<{
+    revision: number;
+    episodeId?: number;
+  }>({ revision: 0 });
+
+  return (
+    <PlayerPageContent
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      {...props}
+      key={refresh.revision}
+      initialEpisodeId={refresh.episodeId ?? initialEpisodeId}
+      onRefreshPage={(episodeId) =>
+        setRefresh((previous) => ({
+          revision: previous.revision + 1,
+          episodeId: episodeId ?? previous.episodeId,
+        }))
+      }
+    />
+  );
+}
+
+PlayerPage.defaultProps = PlayerPageContent.defaultProps;
+
+export default PlayerPage;
