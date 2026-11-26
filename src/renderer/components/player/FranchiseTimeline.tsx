@@ -210,6 +210,9 @@ function FranchiseNode({
         )
       }
       enterDelay={400}
+      slotProps={{
+        popper: { anchorEl: () => textRef.current ?? document.body },
+      }}
     >
       <ButtonBase
         onClick={onClick}
