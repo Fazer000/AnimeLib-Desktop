@@ -71,7 +71,7 @@ const toPlayer = (items: OfflineEpisode[]): Player => {
     created_at: item.createdAt,
     is_viewed: false,
     views: 0,
-    timecode: (item.timecode as any[]) || [],
+    timecode: item.timecode ?? [],
     subtitles: item.subtitles.map((subtitle, index) => ({
       id: index + 1,
       format: subtitle.format,

@@ -1,6 +1,7 @@
 import axios, { isAxiosError } from 'axios';
 
 import { createLogger } from '../../shared/logger';
+import type TimeCode from '../../shared/timecode';
 import { QUICK_BOOKMARK_STATUSES } from '../../constants';
 import { mergeBookmarkLists } from '../utils/quickBookmarks';
 import { toAnimeBookmarkItems } from '../utils/folderBookmarks';
@@ -42,12 +43,7 @@ const inspectRateLimit = (error: unknown): RateLimitInfo => {
 /** Общая пауза запросов к API после ответа 429. */
 const apiCooldown = new RateLimitCooldown();
 
-/** Отрезок, который плеер умеет пропускать. */
-export interface TimeCode {
-  type: 'opening' | 'ending' | 'compilation' | 'splashScreen';
-  from: number;
-  to: number;
-}
+export type { TimeCode };
 
 export interface Episode {
   id: number;
@@ -193,6 +189,7 @@ export interface SearchAnimeResponse {
 
 export interface KodikVideoLinks {
   success: boolean;
+  timecode?: TimeCode[];
   data: {
     [quality: string]: Array<{
       src: string;
@@ -479,7 +476,10 @@ export const animeApi = {
     return response.data;
   },
 
-  getKodikVideoLinks: async (kodikSrc: string): Promise<KodikVideoLinks> => {
+  getKodikVideoLinks: async (
+    kodikSrc: string,
+    includeTimecodes = false,
+  ): Promise<KodikVideoLinks> => {
     log.debug('Loading Kodik links for src:', kodikSrc);
 
     const electronAPI = window.electron?.electronAPI;
@@ -488,14 +488,14 @@ export const animeApi = {
       throw new Error('[AnimeAPI] getKodikLinks IPC not available');
     }
 
-    const result = await electronAPI.getKodikLinks(kodikSrc);
+    const result = await electronAPI.getKodikLinks(kodikSrc, includeTimecodes);
 
     if (!result?.success || !result.data) {
       throw new Error(result?.error || 'Failed to get Kodik links');
     }
 
     log.debug('Kodik links loaded successfully');
-    return { success: true, data: result.data };
+    return { success: true, data: result.data, timecode: result.timecode };
   },
 
   getAnimeInfo: async (animeId: string): Promise<AnimeInfoResponse> => {

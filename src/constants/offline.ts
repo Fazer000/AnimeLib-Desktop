@@ -1,6 +1,7 @@
 /**
  * Константы и типы оффлайн-библиотеки
  */
+import type TimeCode from '../shared/timecode';
 
 export const OFFLINE_SCHEME = 'animelib-offline';
 
@@ -165,7 +166,7 @@ export interface DownloadRequest {
   videoUrl: string;
   fallbackUrls: string[];
   subtitles: Array<{ name: string; format: string; src: string }>;
-  timecode: unknown[];
+  timecode: TimeCode[];
   authToken: string;
   siteOrigin: string;
 }
@@ -222,7 +223,7 @@ export interface OfflineEpisode {
   fileName: string;
   playlistFileName: string;
   fileSize: number;
-  timecode: unknown[];
+  timecode: TimeCode[];
   subtitles: Array<{ name: string; format: string; fileName: string }>;
   createdAt: string;
 }

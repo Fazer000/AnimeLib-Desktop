@@ -16,6 +16,7 @@ import type {
 } from '../constants/update';
 import type { HoverZoneRect } from './hoverZone';
 import type { ReportPayload } from '../constants/report';
+import type TimeCode from './timecode';
 
 /** Картинка, загруженная главным процессом с нужным Referer. */
 export interface FetchImageResult {
@@ -36,6 +37,7 @@ export interface FetchSubtitlesResult {
 export interface KodikLinksResult {
   success: boolean;
   data?: Record<string, Array<{ src: string; type: string }>>;
+  timecode?: TimeCode[];
   error?: string;
 }
 
@@ -95,7 +97,11 @@ export interface IpcInvokeMap {
     request: PageScriptPayload;
     response: PageScriptResult;
   };
-  'get-kodik-links': { request: string; response: KodikLinksResult };
+  'get-kodik-links': {
+    request: { src: string; includeTimecodes: boolean };
+    response: KodikLinksResult;
+  };
+  'get-kodik-timecodes': { request: string; response: TimeCode[] };
   'setup-video-headers': {
     request: VideoHeadersPayload;
     response: { success: boolean };

@@ -87,10 +87,20 @@ const electronHandler = {
       log.debug('Preload: Getting maximize state');
       return ipcRenderer.invoke('get-maximize-state');
     },
-    getKodikLinks: async (kodikSrc: string): Promise<KodikLinksResult> => {
+    getKodikLinks: async (
+      kodikSrc: string,
+      includeTimecodes = false,
+    ): Promise<KodikLinksResult> => {
       log.debug('Preload: Getting Kodik links for:', kodikSrc);
-      return ipcRenderer.invoke('get-kodik-links', kodikSrc);
+      return ipcRenderer.invoke('get-kodik-links', {
+        src: kodikSrc,
+        includeTimecodes,
+      });
     },
+    getKodikTimecodes: (
+      src: string,
+    ): Promise<IpcResponse<'get-kodik-timecodes'>> =>
+      ipcRenderer.invoke('get-kodik-timecodes', src),
     reportRendererError: (payload: RendererErrorReport) => {
       ipcRenderer.send('report-renderer-error', payload);
     },

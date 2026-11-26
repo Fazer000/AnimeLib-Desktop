@@ -16,7 +16,14 @@ import {
 } from '@mui/material';
 import type { CustomColors } from '@mui/material/styles';
 import { FolderOpen } from '../icons';
-import { animeApi, AnimeInfo, Episode, Player } from '../../api/animeApi';
+import {
+  animeApi,
+  AnimeInfo,
+  Episode,
+  Player,
+  TimeCode,
+} from '../../api/animeApi';
+import mergeDownloadTimecodes from '../../utils/downloadTimecodes';
 import { offlineStore, sizeEstimator } from '../../services/offline';
 import {
   formatSize,
@@ -139,6 +146,9 @@ function DownloadManagerDialog({
   >({});
   const [kodikQualities, setKodikQualities] = useState<KodikQualityMap>({});
   const [kodikLinks, setKodikLinks] = useState<KodikLinks>({});
+  const [kodikTimecodes, setKodikTimecodes] = useState<
+    Record<number, TimeCode[]>
+  >({});
   const [loadingIds, setLoadingIds] = useState<number[]>([]);
   const [failedIds, setFailedIds] = useState<number[]>([]);
   const [kodikPending, setKodikPending] = useState<number[]>([]);
@@ -361,8 +371,12 @@ function DownloadManagerDialog({
 
     try {
       const response = await kodikQueueRef.current.run(() =>
-        animeApi.getKodikVideoLinks(player.src || ''),
+        animeApi.getKodikVideoLinks(player.src || '', true),
       );
+      setKodikTimecodes((prev) => ({
+        ...prev,
+        [player.id]: response.timecode ?? [],
+      }));
       setKodikLinks((prev) => ({ ...prev, [player.id]: response.data }));
       setKodikQualities((prev) => ({
         ...prev,
@@ -574,7 +588,10 @@ function DownloadManagerDialog({
           format: item.format,
           src: item.src,
         })),
-        timecode: player.timecode || [],
+        timecode: mergeDownloadTimecodes(
+          player.timecode,
+          kodikTimecodes[player.id],
+        ),
       });
     });
 

@@ -47,6 +47,7 @@ import {
 import { createLogger } from '../shared/logger';
 import { videoServerOrigins } from '../shared/videoServers';
 import { handleIpc, onIpc } from './ipc';
+import loadKodikTimecodes from './kodik/loadTimecodes';
 import setHoverZone from './hoverZone';
 
 const log = createLogger('AnimeLIB');
@@ -378,13 +379,18 @@ onIpc('webview-log', (event, message) => {
   log.debug('[WEBVIEW LOG]:', message);
 });
 
-handleIpc('get-kodik-links', async (event, kodikSrc: string) => {
+handleIpc('get-kodik-timecodes', (_event, src) => loadKodikTimecodes(src));
+
+handleIpc('get-kodik-links', async (_event, { src, includeTimecodes }) => {
   try {
-    log.debug('Getting Kodik links for:', kodikSrc);
+    log.debug('Getting Kodik links for:', src);
     const { VideoLinks } = await import('kodikwrapper');
-    const links = await VideoLinks.getLinks({ link: kodikSrc });
+    const [links, timecode] = await Promise.all([
+      VideoLinks.getLinks({ link: src }),
+      includeTimecodes ? loadKodikTimecodes(src) : undefined,
+    ]);
     log.debug('Kodik links received successfully');
-    return { success: true, data: links };
+    return { success: true, data: links, timecode };
   } catch (error: any) {
     log.error('Error getting Kodik links:', error.message);
     return { success: false, error: error.message };

@@ -16,6 +16,7 @@ import {
   pickManualQuality,
 } from '../../utils/autoQuality';
 import { resolveKodikSource } from '../../utils/kodikHelpers';
+import mergeDownloadTimecodes from '../../utils/downloadTimecodes';
 import { findOfflineCopies } from '../../utils/playerIdentity';
 import { buildVideoUrls } from '../../../shared/videoServers';
 
@@ -87,6 +88,10 @@ export class QualityManager {
   ): void {
     const options: QualityOption[] = [];
     this.dropPolicy();
+    const kodikTimecode = mergeDownloadTimecodes(
+      player.timecode,
+      kodikLinks?.timecode,
+    );
 
     const offlineEpisodes = episodeId
       ? findOfflineCopies(offlineStore.findEpisodes(episodeId), player)
@@ -111,6 +116,7 @@ export class QualityManager {
           fallbackSrc2:
             isHls || episode.enhanced ? undefined : urls?.fallbackUrl,
           type: isHls ? 'hls' : 'progressive',
+          timecode: mergeDownloadTimecodes(episode.timecode, kodikTimecode),
         });
       });
 
@@ -162,6 +168,7 @@ export class QualityManager {
             src: source.src,
             fallbackSrc: source.fallbackSrc || undefined,
             type: source.type,
+            timecode: kodikTimecode,
           });
         }
       });

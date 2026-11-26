@@ -2,6 +2,7 @@ import shaka from 'shaka-player/dist/shaka-player.ui';
 import { OFFLINE_SCHEME } from '../../../constants';
 
 import { createLogger } from '../../../shared/logger';
+import type TimeCode from '../../../shared/timecode';
 
 const log = createLogger('ShakaPlayerManager');
 
@@ -12,6 +13,7 @@ export interface QualityOption {
   fallbackSrc?: string;
   fallbackSrc2?: string;
   type: 'progressive' | 'hls';
+  timecode?: TimeCode[];
 }
 
 export interface ShakaPlayerConfig {

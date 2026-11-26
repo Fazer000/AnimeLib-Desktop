@@ -62,6 +62,7 @@ import {
   SUBTITLES_DEFAULT_SETTINGS,
   SUBTITLES_Z_INDEX,
   PLAYER_PIP_ICON_SIZE,
+  PLAYER_TYPE_KODIK,
   UPSCALE_COVERED_VIDEO_OPACITY,
   QUALITY_SWITCH_FRAME_TIMEOUT_MS,
   QUALITY_SWITCH_SPINNER_DELAY_MS,
@@ -73,6 +74,8 @@ import { buildMediaMetadata } from '../../utils/mediaMetadata';
 import { useWheelVolume } from './hooks/useWheelVolume';
 import { useFullscreenPhase } from './hooks/useFullscreenPhase';
 import { usePlayerSegments } from './hooks/usePlayerSegments';
+import useKodikTimecodes from './hooks/useKodikTimecodes';
+import mergeDownloadTimecodes from '../../utils/downloadTimecodes';
 import { useThumbnailPrecache } from './hooks/useThumbnailPrecache';
 import { useNextEpisodeFlow } from './hooks/useNextEpisodeFlow';
 import { offlineCatalog } from '../../services/offline';
@@ -537,9 +540,25 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       isPlayingRef,
     );
 
+    const sourceTimecode =
+      qualityOptions.find((option) => option.value === selectedQuality)
+        ?.timecode ?? timecode;
+    const kodikTimecode = useKodikTimecodes(
+      !offlineMode && currentPlayerData?.player === PLAYER_TYPE_KODIK
+        ? currentPlayerData.src
+        : undefined,
+    );
+    const playbackTimecode = useMemo(
+      () =>
+        kodikTimecode?.length
+          ? mergeDownloadTimecodes(sourceTimecode, kodikTimecode)
+          : sourceTimecode,
+      [sourceTimecode, kodikTimecode],
+    );
+
     usePlayerSegments(
       segmentManager,
-      timecode as TimeCodeSegment[],
+      playbackTimecode as TimeCodeSegment[],
       videoState.duration,
       timeStore,
     );
@@ -1301,7 +1320,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
             onAmbientLightChange={onAmbientLightChange}
             upscaleControls={upscaleControls}
             onAutoplayChange={onAutoplayChange}
-            timecode={timecode}
+            timecode={playbackTimecode}
             currentSegment={currentSegment}
             onSkipSegment={handleSkipSegment}
             showEpisodes={uiState.showEpisodesList}

@@ -183,6 +183,7 @@ describe('QualityManager: сборка вариантов', () => {
   });
 
   it('копия Kodik, скачанная под прежним id плеера, всё равно играет', () => {
+    const opening = { type: 'opening', from: 58, to: 149 };
     findEpisodes.mockReturnValue([
       {
         playerId: 11,
@@ -192,19 +193,46 @@ describe('QualityManager: сборка вариантов', () => {
         quality: '720p',
         fileName: 'k.mp4',
         playlistFileName: '',
+        timecode: [opening],
       },
     ]);
     const manager = new QualityManager();
-    const player = {
+    const player: Player = {
+      ...animelibPlayer([]),
       id: 21,
       player: 'Kodik',
-      team: { id: 7 },
-      translation_type: { id: 2 },
-    } as Player;
+      team: { ...animelibPlayer([]).team, id: 7 },
+      translation_type: { id: 2, label: 'Озвучка' },
+      timecode: [],
+    };
 
     manager.createQualityOptions(player, null, 55);
 
     expect(manager.getQualityOptions()[0].label).toContain('оффлайн');
+    expect(manager.getQualityOptions()[0].timecode).toEqual([opening]);
+  });
+
+  it('берёт сегменты Kodik из сети для локальной копии без таймкодов', () => {
+    findEpisodes.mockReturnValue([
+      {
+        playerId: 2,
+        quality: '720p',
+        fileName: 'k.mp4',
+        playlistFileName: '',
+        timecode: [],
+      },
+    ]);
+    const manager = new QualityManager();
+    const timecode = [{ type: 'opening' as const, from: 58, to: 149 }];
+    manager.createQualityOptions(
+      { ...animelibPlayer([]), id: 2, player: 'Kodik', timecode: [] },
+      { success: true, data: {}, timecode },
+      55,
+    );
+    expect(manager.getQualityOptions()[0]).toMatchObject({
+      src: expect.stringContaining('k.mp4'),
+      timecode,
+    });
   });
 });
 
