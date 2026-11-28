@@ -8,10 +8,12 @@ import { pluralRu } from '../../utils/plural';
 import type { LibraryEntry } from '../../utils/libraryFranchises';
 import { ChevronDown, Library } from '../icons';
 import OverflowText from '../OverflowText';
+import LibraryRemoveButton from './LibraryRemoveButton';
 
 interface LibraryFranchiseGroupProps {
   group: Extract<LibraryEntry, { kind: 'franchise' }>;
   children: React.ReactNode;
+  onRemove: React.MouseEventHandler<HTMLButtonElement>;
 }
 
 const MAX_FRANCHISE_COVERS = 5;
@@ -20,6 +22,7 @@ const MAX_FRANCHISE_COVERS = 5;
 function LibraryFranchiseGroup({
   group,
   children,
+  onRemove,
 }: LibraryFranchiseGroupProps) {
   const { customColors } = useTheme().palette;
   const id = useId();
@@ -51,107 +54,111 @@ function LibraryFranchiseGroup({
         borderBottom: `1px solid rgba(${customColors.onSurfaceRgb}, 0.06)`,
       }}
     >
-      <ButtonBase
-        aria-controls={id}
-        aria-expanded={expanded}
-        onClick={() => setExpanded((previous) => !previous)}
-        sx={{
-          width: '100%',
-          justifyContent: 'flex-start',
-          gap: 2,
-          p: 1,
-          borderRadius: 1.5,
-          textAlign: 'left',
-          color: customColors.dialogTextColor,
-          transition: 'background-color 0.15s',
-          '&:hover, &.Mui-focusVisible': {
-            backgroundColor: `rgba(${customColors.onSurfaceRgb}, 0.07)`,
-            '& .library-chevron': { color: customColors.dialogTextColor },
-          },
-        }}
-      >
-        <Box
-          component="span"
-          aria-hidden
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+        <ButtonBase
+          aria-controls={id}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((previous) => !previous)}
           sx={{
-            position: 'relative',
-            isolation: 'isolate',
-            display: 'grid',
-            placeItems: 'center',
-            width: OFFLINE_COVER.width,
-            height: OFFLINE_COVER.height,
-            flexShrink: 0,
+            flex: 1,
+            minWidth: 0,
+            justifyContent: 'flex-start',
+            gap: 2,
+            p: 1,
+            borderRadius: 1.5,
+            textAlign: 'left',
+            color: customColors.dialogTextColor,
+            transition: 'background-color 0.15s',
+            '&:hover, &.Mui-focusVisible': {
+              backgroundColor: `rgba(${customColors.onSurfaceRgb}, 0.07)`,
+              '& .library-chevron': { color: customColors.dialogTextColor },
+            },
           }}
         >
-          {covers.length === 0 && (
-            <Library sx={{ color: customColors.accentSoftColor }} />
-          )}
-          {covers.map(({ id: coverId, url }, index) => (
-            <Box
-              key={coverId}
-              component="img"
-              src={url}
-              alt=""
+          <Box
+            component="span"
+            aria-hidden
+            sx={{
+              position: 'relative',
+              isolation: 'isolate',
+              display: 'grid',
+              placeItems: 'center',
+              width: OFFLINE_COVER.width,
+              height: OFFLINE_COVER.height,
+              flexShrink: 0,
+            }}
+          >
+            {covers.length === 0 && (
+              <Library sx={{ color: customColors.accentSoftColor }} />
+            )}
+            {covers.map(({ id: coverId, url }, index) => (
+              <Box
+                key={coverId}
+                component="img"
+                src={url}
+                alt=""
+                sx={{
+                  position: 'absolute',
+                  top: stacked
+                    ? `calc(12% + ${(index - (covers.length - 1) / 2) * 6}px)`
+                    : 0,
+                  left: stacked ? `${(index * 24) / (covers.length - 1)}%` : 0,
+                  zIndex: covers.length - index,
+                  width: stacked ? '76%' : '100%',
+                  height: stacked ? '76%' : '100%',
+                  objectFit: 'cover',
+                  borderRadius: 1,
+                  border: stacked
+                    ? `1px solid ${customColors.raisedColor}`
+                    : undefined,
+                  boxSizing: 'border-box',
+                }}
+              />
+            ))}
+          </Box>
+          <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+            <OverflowText
+              component="span"
+              noWrap
               sx={{
-                position: 'absolute',
-                top: stacked
-                  ? `calc(12% + ${(index - (covers.length - 1) / 2) * 6}px)`
-                  : 0,
-                left: stacked ? `${(index * 24) / (covers.length - 1)}%` : 0,
-                zIndex: covers.length - index,
-                width: stacked ? '76%' : '100%',
-                height: stacked ? '76%' : '100%',
-                objectFit: 'cover',
-                borderRadius: 1,
-                border: stacked
-                  ? `1px solid ${customColors.raisedColor}`
-                  : undefined,
-                boxSizing: 'border-box',
+                display: 'block',
+                fontSize: OFFLINE_FONT.title,
+                fontWeight: 600,
               }}
-            />
-          ))}
-        </Box>
-        <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-          <OverflowText
-            component="span"
-            noWrap
+            >
+              {group.title}
+            </OverflowText>
+            <Typography
+              component="span"
+              sx={{
+                display: 'block',
+                fontSize: OFFLINE_FONT.caption,
+                color: `rgba(${customColors.onSurfaceRgb}, 0.5)`,
+                mt: 0.25,
+              }}
+            >
+              {[
+                `${group.anime.length} ${pluralRu(group.anime.length, ['элемент', 'элемента', 'элементов'])}`,
+                `${episodeCount} ${pluralRu(episodeCount, ['серия', 'серии', 'серий'])}`,
+                formatSize(size),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Typography>
+          </Box>
+          <ChevronDown
+            className="library-chevron"
             sx={{
-              display: 'block',
-              fontSize: OFFLINE_FONT.title,
-              fontWeight: 600,
+              fontSize: OFFLINE_ICON.lg,
+              flexShrink: 0,
+              color: `rgba(${customColors.onSurfaceRgb}, 0.4)`,
+              transition: 'transform 0.2s, color 0.15s',
+              transform: expanded ? 'rotate(180deg)' : 'none',
             }}
-          >
-            {group.title}
-          </OverflowText>
-          <Typography
-            component="span"
-            sx={{
-              display: 'block',
-              fontSize: OFFLINE_FONT.caption,
-              color: `rgba(${customColors.onSurfaceRgb}, 0.5)`,
-              mt: 0.25,
-            }}
-          >
-            {[
-              `${group.anime.length} ${pluralRu(group.anime.length, ['тайтл', 'тайтла', 'тайтлов'])}`,
-              `${episodeCount} ${pluralRu(episodeCount, ['серия', 'серии', 'серий'])}`,
-              formatSize(size),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Typography>
-        </Box>
-        <ChevronDown
-          className="library-chevron"
-          sx={{
-            fontSize: OFFLINE_ICON.lg,
-            flexShrink: 0,
-            color: `rgba(${customColors.onSurfaceRgb}, 0.4)`,
-            transition: 'transform 0.2s, color 0.15s',
-            transform: expanded ? 'rotate(180deg)' : 'none',
-          }}
-        />
-      </ButtonBase>
+          />
+        </ButtonBase>
+        <LibraryRemoveButton label="Удалить всю франшизу" onClick={onRemove} />
+      </Box>
       <Collapse id={id} in={expanded}>
         <Box
           sx={{

@@ -5,7 +5,6 @@ import {
   Button,
   Collapse,
   IconButton,
-  Tooltip,
   Typography,
   useTheme,
 } from '@mui/material';
@@ -24,8 +23,9 @@ import {
   progressStore,
 } from '../../services/offline';
 import { formatSize, sumSize } from '../../utils/offlineFormat';
-import { ChevronDown, Play, Trash2, X } from '../icons';
+import { ChevronDown, Play, X } from '../icons';
 import OverflowText from '../OverflowText';
+import LibraryRemoveButton from './LibraryRemoveButton';
 
 export interface PendingRemoval {
   text: string;
@@ -210,34 +210,18 @@ function LibraryAnimeRow({
           </Button>
         )}
 
-        <Tooltip title="Удалить всё скачанное" arrow>
-          <IconButton
-            sx={{
-              flexShrink: 0,
-              width: 36,
-              height: 36,
-              borderRadius: 1.5,
-              color: customColors.accentTextColor,
-              backgroundColor: customColors.mutedColor,
-              transition: 'background-color 0.15s, color 0.15s',
-              '&:hover': {
-                color: customColors.dangerColor,
-                backgroundColor: `rgba(${customColors.dangerRgb}, 0.14)`,
-              },
-            }}
-            onClick={(event) =>
-              openRemoval(event.currentTarget, {
-                text: `Удалить «${item.title}» целиком?`,
-                note: isPlayingHere
-                  ? 'Серия из этого аниме сейчас воспроизводится. При наличии сети плеер продолжит с онлайн-источника.'
-                  : '',
-                confirm: () => offlineStore.removeAnime(item.animeId),
-              })
-            }
-          >
-            <Trash2 sx={{ fontSize: OFFLINE_ICON.lg }} />
-          </IconButton>
-        </Tooltip>
+        <LibraryRemoveButton
+          label="Удалить всё скачанное"
+          onClick={(event) =>
+            openRemoval(event.currentTarget, {
+              text: `Удалить «${item.title}» целиком?`,
+              note: isPlayingHere
+                ? 'Серия из этого аниме сейчас воспроизводится. При наличии сети плеер продолжит с онлайн-источника.'
+                : '',
+              confirm: () => offlineStore.removeAnime(item.animeId),
+            })
+          }
+        />
       </Box>
 
       <Collapse in={isExpanded}>

@@ -55,7 +55,7 @@ it('показывает группу свёрнутой и открывает �
   );
 
   const header = screen.getByRole('button', {
-    name: /Врата Штейна.*2 тайтла/,
+    name: /Врата Штейна.*2 элемента/,
   });
   const list = document.getElementById(header.getAttribute('aria-controls')!)!;
   expect(header).toHaveAttribute('aria-expanded', 'false');
@@ -87,6 +87,62 @@ it('показывает группу свёрнутой и открывает �
   expect(screen.getByText(second.title)).toBeInTheDocument();
 });
 
+it('удаляет все элементы франшизы после подтверждения, даже если поиск показывает один', async () => {
+  jest.mocked(useLibraryFranchises).mockReturnValue([
+    {
+      aliases: {},
+      titles: [],
+      edges: [
+        {
+          from: first.animeId,
+          to: second.animeId,
+          label: 'Продолжение',
+          sequel: true,
+        },
+      ],
+    },
+  ]);
+  const offlineRemoveAnime = jest.fn().mockResolvedValue(true);
+  const electron = Object.getOwnPropertyDescriptor(window, 'electron');
+  Object.defineProperty(window, 'electron', {
+    configurable: true,
+    value: { electronAPI: { offlineRemoveAnime } },
+  });
+  try {
+    render(
+      <ThemeProvider theme={createAppTheme('dark')}>
+        <OfflineLibraryTab anime={[second, single, first]} />
+      </ThemeProvider>,
+    );
+    fireEvent.change(screen.getByPlaceholderText('Поиск по названию'), {
+      target: { value: second.title },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Удалить всю франшизу' }),
+    );
+    const confirmation = screen.getByRole('dialog', {
+      name: 'Подтверждение удаления',
+    });
+    expect(
+      within(confirmation).getByText(/Удалить всю франшизу «Врата Штейна»/),
+    ).toBeInTheDocument();
+    expect(offlineRemoveAnime).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(
+        within(confirmation).getByRole('button', { name: 'Удалить' }),
+      );
+    });
+    expect(offlineRemoveAnime.mock.calls).toEqual([
+      [first.animeId],
+      [second.animeId],
+    ]);
+  } finally {
+    if (electron) Object.defineProperty(window, 'electron', electron);
+    else Reflect.deleteProperty(window, 'electron');
+  }
+});
+
 it.each([
   [1, 1],
   [3, 3],
@@ -105,6 +161,7 @@ it.each([
     render(
       <ThemeProvider theme={createAppTheme('dark')}>
         <LibraryFranchiseGroup
+          onRemove={jest.fn()}
           group={{
             kind: 'franchise',
             id: first.animeId,
@@ -142,6 +199,7 @@ it.each([true, false])(
       render(
         <ThemeProvider theme={createAppTheme('dark')}>
           <LibraryFranchiseGroup
+            onRemove={jest.fn()}
             group={{
               kind: 'franchise',
               id: first.animeId,

@@ -208,7 +208,26 @@ function OfflineLibraryTab({ anime, onPlay }: OfflineLibraryTabProps) {
 
       {entries.map((entry) =>
         entry.kind === 'franchise' ? (
-          <LibraryFranchiseGroup key={`group:${entry.id}`} group={entry}>
+          <LibraryFranchiseGroup
+            key={`group:${entry.id}`}
+            group={entry}
+            onRemove={(event) =>
+              openRemoval(event.currentTarget, {
+                text: `Удалить всю франшизу «${entry.title}» из библиотеки? Будут удалены все скачанные серии франшизы.`,
+                note:
+                  activeFile &&
+                  entry.anime.some(({ episodes }) =>
+                    episodes.some(({ fileName }) => fileName === activeFile),
+                  )
+                    ? 'Одна из этих серий сейчас воспроизводится. При наличии сети плеер продолжит с онлайн-источника.'
+                    : '',
+                confirm: () =>
+                  offlineStore.removeAnimeGroup(
+                    entry.anime.map(({ animeId }) => animeId),
+                  ),
+              })
+            }
+          >
             {entry.visible.map(renderAnime)}
           </LibraryFranchiseGroup>
         ) : (

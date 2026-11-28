@@ -283,6 +283,26 @@ class OfflineStore {
     await this.refresh();
   }
 
+  /** Удаляет скачанные элементы франшизы и обновляет библиотеку. */
+  public async removeAnimeGroup(animeIds: string[]): Promise<void> {
+    const api = window.electron?.electronAPI;
+    if (!api) return;
+
+    const results = await Promise.allSettled(
+      animeIds.map((animeId) => api.offlineRemoveAnime(animeId)),
+    );
+    results.forEach((result, index) => {
+      if (result.status === 'rejected') {
+        log.error(
+          'Не удалось удалить элемент франшизы',
+          animeIds[index],
+          result.reason,
+        );
+      }
+    });
+    await this.refresh();
+  }
+
   /**
    * Подписывает слушателя на прогресс переноса
    */
