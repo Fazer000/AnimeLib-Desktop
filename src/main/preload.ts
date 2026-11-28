@@ -24,6 +24,7 @@ import type {
   IpcSendChannel,
   IpcSendMap,
   KodikLinksResult,
+  MoveDownloadPayload,
   RemoveEpisodePayload,
   RendererErrorReport,
   ResumeDownloadsPayload,
@@ -132,6 +133,8 @@ const electronHandler = {
       requests: DownloadRequest[],
     ): Promise<DownloadTask[]> =>
       ipcRenderer.invoke('offline-enqueue', requests),
+    offlineMoveTask: (payload: MoveDownloadPayload): Promise<boolean> =>
+      ipcRenderer.invoke('offline-move-task', payload),
     offlineCancelTask: async (taskId: string): Promise<boolean> =>
       ipcRenderer.invoke('offline-cancel-task', taskId),
     offlineCancelAll: async (): Promise<number> =>

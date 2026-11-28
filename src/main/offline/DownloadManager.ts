@@ -28,6 +28,7 @@ import { parallelDownloader } from './ParallelDownloader';
 import { KODIK_HEADERS, probeFileSize } from './httpClient';
 
 import { createLogger } from '../../shared/logger';
+import type { MoveDownloadPayload } from '../../shared/ipc';
 
 const log = createLogger('DownloadManager');
 
@@ -232,6 +233,35 @@ export class DownloadManager {
     this.pump();
 
     return created;
+  }
+
+  /** Меняет порядок ожидающих задач и сохраняет его на диск. */
+  public moveQueued(move: MoveDownloadPayload): boolean {
+    if (!move || (move.placement !== 'before' && move.placement !== 'after')) {
+      return false;
+    }
+
+    const waiting = this.queue.filter(({ task }) => task.status === 'queued');
+    const from = waiting.findIndex(({ task }) => task.id === move.taskId);
+    const target = waiting.findIndex(({ task }) => task.id === move.targetId);
+    if (from === -1 || target === -1 || from === target) return false;
+
+    const to =
+      target + (move.placement === 'after' ? 1 : 0) - (from < target ? 1 : 0);
+    if (from === to) return false;
+
+    const [item] = waiting.splice(from, 1);
+    waiting.splice(to, 0, item);
+    let next = 0;
+    this.queue = this.queue.map((entry) => {
+      if (entry.task.status !== 'queued') return entry;
+      const entryInOrder = waiting[next];
+      next += 1;
+      return entryInOrder;
+    });
+    this.persist();
+    this.notify('offline-tasks-changed');
+    return true;
   }
 
   /**

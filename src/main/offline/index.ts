@@ -128,6 +128,10 @@ export const registerOfflineHandlers = (
       downloadManager.resume(payload.authToken, payload.taskId),
   );
 
+  handleIpc('offline-move-task', async (_event, payload) =>
+    downloadManager.moveQueued(payload),
+  );
+
   handleIpc('offline-cancel-task', async (event, taskId: string) => {
     downloadManager.cancel(taskId);
     return true;

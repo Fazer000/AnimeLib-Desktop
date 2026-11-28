@@ -13,7 +13,15 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import type { CustomColors } from '@mui/material/styles';
-import { CheckCheck, CloudDownload, Play, X } from '../icons';
+import {
+  CheckCheck,
+  ChevronDown,
+  ChevronUp,
+  CloudDownload,
+  GripVertical,
+  Play,
+  X,
+} from '../icons';
 import {
   DIALOG_TITLE_RIGHT_INSET,
   DownloadTask,
@@ -26,6 +34,7 @@ import DialogCloseButton from '../DialogCloseButton';
 import EmptyState from '../EmptyState';
 import OverflowText from '../OverflowText';
 import useDownloadSpeed from '../../hooks/useDownloadSpeed';
+import useDownloadQueueDrag from '../../hooks/useDownloadQueueDrag';
 import {
   formatEta,
   formatProgress,
@@ -86,6 +95,12 @@ function DownloadsList({ tasks }: DownloadsListProps) {
 
   const activeTasks = tasks.filter((task) => isActiveDownload(task.status));
   const finishedTasks = tasks.filter((task) => !isActiveDownload(task.status));
+  const waitingIds = tasks
+    .filter(({ status }) => status === 'queued')
+    .map(({ id }) => id);
+  const drag = useDownloadQueueDrag(waitingIds, (move) =>
+    offlineStore.moveQueued(move),
+  );
 
   if (tasks.length === 0) {
     return (
@@ -97,7 +112,7 @@ function DownloadsList({ tasks }: DownloadsListProps) {
   }
 
   return (
-    <Box sx={{ pt: 2 }}>
+    <Box sx={{ pt: 2 }} onDragEnd={drag.end}>
       <Box
         sx={{
           display: 'flex',
@@ -137,19 +152,54 @@ function DownloadsList({ tasks }: DownloadsListProps) {
           task.status === 'downloading' ||
           task.status === 'paused';
         const isDone = task.status === 'completed';
+        const label = `${task.animeTitle} · ${task.episodeNumber} серия · ${task.quality} · ${task.teamName}`;
+        const rowOpacity = isDone ? 0.7 : 1;
+        const waitingIndex = waitingIds.indexOf(task.id);
+        const canReorder = waitingIndex >= 0 && waitingIds.length > 1;
+        const previousId = canReorder
+          ? waitingIds[waitingIndex - 1]
+          : undefined;
+        const nextId = canReorder ? waitingIds[waitingIndex + 1] : undefined;
+        const dropPlacement =
+          canReorder && drag.target?.targetId === task.id
+            ? drag.target.placement
+            : null;
 
         return (
           <Box
             key={task.id}
+            data-download-row
+            onDragOver={
+              canReorder ? (event) => drag.over(event, task.id) : undefined
+            }
+            onDragLeave={
+              canReorder ? (event) => drag.leave(event, task.id) : undefined
+            }
+            onDrop={
+              canReorder ? (event) => drag.drop(event, task.id) : undefined
+            }
             sx={{
+              position: 'relative',
               px: isRunning ? 1.5 : 0.5,
               py: isRunning ? 1.25 : 1,
               mb: isRunning ? 0.875 : 0,
               borderRadius: isRunning ? 1 : 0,
-              opacity: isDone ? 0.7 : 1,
+              opacity: drag.draggedId === task.id ? 0.55 : rowOpacity,
               backgroundColor: isRunning
                 ? customColors.raisedColor
                 : 'transparent',
+              ...(dropPlacement && {
+                '&::after': {
+                  content: '""',
+                  position: 'absolute',
+                  insetInline: 0,
+                  [dropPlacement === 'before' ? 'top' : 'bottom']: -4,
+                  height: 2,
+                  backgroundColor: customColors.accentSoftColor,
+                  borderRadius: 1,
+                  pointerEvents: 'none',
+                },
+              }),
             }}
           >
             <Box
@@ -160,17 +210,49 @@ function DownloadsList({ tasks }: DownloadsListProps) {
                 gap: 1.25,
               }}
             >
-              <Typography
+              <Box
                 sx={{
-                  fontSize: OFFLINE_FONT.hint,
-                  color: customColors.mutedTextColor,
-                  minWidth: 20,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.5,
                   flexShrink: 0,
-                  fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                {index + 1}
-              </Typography>
+                {canReorder && (
+                  <Box
+                    component="span"
+                    draggable
+                    onDragStart={(event) => drag.start(event, task.id, label)}
+                    sx={{
+                      display: 'grid',
+                      placeItems: 'center',
+                      width: 28,
+                      height: 28,
+                      borderRadius: 1,
+                      color: customColors.dialogTextColor,
+                      cursor: 'grab',
+                      '&:active': { cursor: 'grabbing' },
+                      '&:hover': {
+                        backgroundColor: `rgba(${customColors.onSurfaceRgb}, 0.07)`,
+                      },
+                      '& svg': { pointerEvents: 'none' },
+                    }}
+                  >
+                    <GripVertical sx={{ fontSize: OFFLINE_ICON.md }} />
+                  </Box>
+                )}
+                <Typography
+                  sx={{
+                    fontSize: OFFLINE_FONT.hint,
+                    color: customColors.mutedTextColor,
+                    minWidth: 20,
+                    flexShrink: 0,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {index + 1}
+                </Typography>
+              </Box>
 
               {isDone && (
                 <CheckCheck
@@ -191,7 +273,7 @@ function DownloadsList({ tasks }: DownloadsListProps) {
                 }}
                 noWrap
               >
-                {`${task.animeTitle} · ${task.episodeNumber} серия · ${task.quality} · ${task.teamName}`}
+                {label}
               </OverflowText>
 
               <Box
@@ -212,6 +294,41 @@ function DownloadsList({ tasks }: DownloadsListProps) {
                       ? `${task.progress}%`
                       : task.error || STATUS_LABELS[task.status])}
                 </Typography>
+
+                {canReorder && (
+                  <Box sx={{ display: 'flex', alignItems: 'center', ml: 0.5 }}>
+                    <IconButton
+                      size="small"
+                      aria-label={`Поднять серию ${task.episodeNumber} в очереди`}
+                      disabled={!previousId}
+                      onClick={() =>
+                        previousId &&
+                        offlineStore.moveQueued({
+                          taskId: task.id,
+                          targetId: previousId,
+                          placement: 'before',
+                        })
+                      }
+                    >
+                      <ChevronUp sx={{ fontSize: OFFLINE_ICON.md }} />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      aria-label={`Опустить серию ${task.episodeNumber} в очереди`}
+                      disabled={!nextId}
+                      onClick={() =>
+                        nextId &&
+                        offlineStore.moveQueued({
+                          taskId: task.id,
+                          targetId: nextId,
+                          placement: 'after',
+                        })
+                      }
+                    >
+                      <ChevronDown sx={{ fontSize: OFFLINE_ICON.md }} />
+                    </IconButton>
+                  </Box>
+                )}
 
                 {(task.status === 'paused' || task.status === 'error') && (
                   <IconButton

@@ -59,6 +59,13 @@ export interface ResumeDownloadsPayload {
   taskId?: string;
 }
 
+/** Перемещает ожидающую загрузку относительно другой. */
+export interface MoveDownloadPayload {
+  taskId: string;
+  targetId: string;
+  placement: 'before' | 'after';
+}
+
 export interface VideoHeadersPayload {
   siteUrl: string;
   authToken?: string;
@@ -111,6 +118,7 @@ export interface IpcInvokeMap {
   'download-update': { request: void; response: UpdateResult };
   'offline-get-snapshot': { request: void; response: OfflineSnapshot };
   'offline-enqueue': { request: DownloadRequest[]; response: DownloadTask[] };
+  'offline-move-task': { request: MoveDownloadPayload; response: boolean };
   'offline-cancel-task': { request: string; response: boolean };
   'offline-cancel-all': { request: void; response: number };
   'offline-clear-finished': { request: void; response: boolean };

@@ -12,6 +12,7 @@ import {
 } from '../../../constants';
 
 import { createLogger } from '../../../shared/logger';
+import type { MoveDownloadPayload } from '../../../shared/ipc';
 
 const log = createLogger('OfflineStore');
 
@@ -187,6 +188,16 @@ class OfflineStore {
    */
   public async enqueue(requests: DownloadRequest[]): Promise<void> {
     await this.api?.offlineEnqueue?.(requests);
+    await this.refresh();
+  }
+
+  /** Меняет порядок ожидания и запрашивает фактическое состояние очереди. */
+  public async moveQueued(move: MoveDownloadPayload): Promise<void> {
+    try {
+      await window.electron?.electronAPI?.offlineMoveTask?.(move);
+    } catch (error) {
+      log.error('Не удалось изменить порядок загрузок', error);
+    }
     await this.refresh();
   }
 

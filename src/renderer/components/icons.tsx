@@ -34,6 +34,7 @@ import {
   FastForward as LucideFastForward,
   FolderOpen as LucideFolderOpen,
   Gauge as LucideGauge,
+  GripVertical as LucideGripVertical,
   Heart as LucideHeart,
   House as LucideHouse,
   Italic as LucideItalic,
@@ -117,6 +118,7 @@ export const Eye = adapt(LucideEye);
 export const FastForward = adapt(LucideFastForward);
 export const FolderOpen = adapt(LucideFolderOpen);
 export const Gauge = adapt(LucideGauge);
+export const GripVertical = adapt(LucideGripVertical);
 export const Heart = adapt(LucideHeart);
 export const House = adapt(LucideHouse);
 export const Italic = adapt(LucideItalic);
