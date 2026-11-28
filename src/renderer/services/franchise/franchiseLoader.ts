@@ -98,7 +98,7 @@ class EmptyFranchiseError extends Error {
 /** Обходит связи от тайтла и дозапрашивает даты выхода: в ответе связей их нет */
 async function crawlFranchise(
   startSlug: string,
-  onUpdate: (graph: FranchiseGraph, progress: FranchiseProgress) => void,
+  onUpdate?: (graph: FranchiseGraph, progress: FranchiseProgress) => void,
 ): Promise<{ graph: FranchiseGraph; complete: boolean }> {
   const queue = new PriorityTaskQueue(
     FRANCHISE_CONCURRENCY,
@@ -120,7 +120,7 @@ async function crawlFranchise(
   });
 
   const report = () =>
-    onUpdate(snapshot(), { loaded: ready.size, found: titles.size });
+    onUpdate?.(snapshot(), { loaded: ready.size, found: titles.size });
 
   const loadDetails = async (slugUrl: string): Promise<void> => {
     try {
@@ -218,6 +218,16 @@ async function crawlFranchise(
   return { graph, complete };
 }
 
+/** Загружает граф AnimeLib и сохраняет результат полного обхода. */
+export async function loadAnimelibFranchiseGraph(
+  slug: string,
+  onUpdate?: (graph: FranchiseGraph, progress: FranchiseProgress) => void,
+): Promise<{ graph: FranchiseGraph; complete: boolean }> {
+  const result = await crawlFranchise(slug, onUpdate);
+  if (result.complete) saveCachedAnimelibGraph(result.graph);
+  return result;
+}
+
 const notify = (crawl: Crawl, state: FranchiseState) => {
   crawl.state = state;
   crawl.listeners.forEach((listener) => listener(state));
@@ -235,11 +245,10 @@ function startCrawl(slugUrl: string): Crawl {
     return crawl;
   }
 
-  crawlFranchise(slugUrl, (graph, progress) =>
+  loadAnimelibFranchiseGraph(slugUrl, (graph, progress) =>
     notify(crawl, { ...EMPTY_STATE, graph, progress }),
   )
-    .then(({ graph, complete }) => {
-      if (complete) saveCachedAnimelibGraph(graph);
+    .then(({ graph }) => {
       notify(crawl, { ...EMPTY_STATE, graph, done: true });
       graph.titles.forEach((_, slug) => crawls.set(slug, crawl));
       return graph;

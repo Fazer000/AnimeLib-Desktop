@@ -62,6 +62,7 @@ const RELATIONS: Record<string, { label: string; reverse?: boolean }> = {
   alternative_version: { label: 'Альтернативная версия' },
   alternative_setting: { label: 'Альтернативная вселенная' },
   character: { label: 'Общие персонажи' },
+  crossover: { label: 'Кроссовер' },
   other: { label: 'Другое' },
 };
 

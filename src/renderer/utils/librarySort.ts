@@ -89,28 +89,29 @@ export function getDownloadedAt(anime: OfflineAnime): number {
   return Number.isNaN(updated) ? 0 : updated;
 }
 
-/**
- * Сравнивает названия по-русски, числа внутри — по значению
- */
-const compareTitles = (a: OfflineAnime, b: OfflineAnime): number =>
-  a.title.localeCompare(b.title, 'ru', { numeric: true, sensitivity: 'base' });
+/** Сортирует строки библиотеки по дате загрузки или названию. */
+export function sortLibraryEntries<T extends { title: string }>(
+  entries: T[],
+  sort: OfflineLibrarySort,
+  dateOf: (entry: T) => number,
+): T[] {
+  const { field, direction } = splitLibrarySort(sort);
+  const sign = direction === 'asc' ? 1 : -1;
 
-/**
- * Возвращает новый список тайтлов в заданном порядке
- */
+  return [...entries].sort((a, b) => {
+    const byTitle = a.title.localeCompare(b.title, 'ru', {
+      numeric: true,
+      sensitivity: 'base',
+    });
+    const byField = field === 'downloaded' ? dateOf(a) - dateOf(b) : byTitle;
+    return byField * sign || byTitle;
+  });
+}
+
+/** Возвращает тайтлы в заданном порядке. */
 export function sortLibrary(
   anime: OfflineAnime[],
   sort: OfflineLibrarySort,
 ): OfflineAnime[] {
-  const { field, direction } = splitLibrarySort(sort);
-  const sign = direction === 'asc' ? 1 : -1;
-
-  return [...anime].sort((a, b) => {
-    const byField =
-      field === 'downloaded'
-        ? getDownloadedAt(a) - getDownloadedAt(b)
-        : compareTitles(a, b);
-
-    return byField * sign || compareTitles(a, b);
-  });
+  return sortLibraryEntries(anime, sort, getDownloadedAt);
 }

@@ -14,6 +14,7 @@ import type {
   FranchiseTitle,
 } from '../../utils/franchiseGraph';
 import { createLogger } from '../../../shared/logger';
+import { buildShikimoriGraph } from '../../utils/shikimoriFranchise';
 
 const log = createLogger('franchiseStore');
 
@@ -104,4 +105,32 @@ export function saveCachedAnimelibGraph(graph: FranchiseGraph): void {
       ...entries,
     ].slice(0, FRANCHISE_CACHE_LIMIT),
   );
+}
+
+/** Читает известные связи для библиотеки, в том числе без сети. */
+export function loadLibraryChronologyGraphs(): FranchiseGraph[] {
+  const animelib = readAll<CachedAnimelibGraph>(
+    FRANCHISE_ANIMELIB_CACHE_STORAGE_KEY,
+  ).map(({ titles, edges }) => ({
+    titles: new Map(titles.map((title) => [title.slugUrl, title])),
+    edges,
+  }));
+  const shikimori = readAll<CachedFranchise>(
+    FRANCHISE_CACHE_STORAGE_KEY,
+  ).flatMap(({ franchise, matches }) => {
+    const mapped = new Map(
+      Object.entries(matches).map(([id, match]) => [Number(id), match]),
+    );
+    const first = [...mapped].find(([, match]) => match.slug);
+    if (!first || !first[1].slug) return [];
+    return [
+      buildShikimoriGraph(
+        franchise,
+        { id: first[0], slug: first[1].slug },
+        mapped,
+      ),
+    ];
+  });
+
+  return [...animelib, ...shikimori];
 }

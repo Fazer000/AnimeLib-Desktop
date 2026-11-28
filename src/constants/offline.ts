@@ -82,6 +82,8 @@ export const OFFLINE_LIBRARY_SORT_DEFAULT: OfflineLibrarySort =
 
 export const OFFLINE_LIBRARY_SORT_STORAGE_KEY = 'offlineLibrarySort';
 
+export const OFFLINE_LIBRARY_FRANCHISE_STORAGE_KEY = 'offlineLibraryFranchises';
+
 export const CONNECTIVITY_CHECK_INTERVAL_MS = 30000;
 
 export const CONNECTIVITY_CHECK_TIMEOUT_MS = 6000;
