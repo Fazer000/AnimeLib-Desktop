@@ -57,10 +57,18 @@ export function getCanvasPixelSize(
   };
 }
 
-/** Обработка не нужна, если исходник не меньше вывода */
+/** Пропускает обработку крупного кадра, кроме разрешённого совпадения с экраном. */
 export function shouldBypassUpscale(
   source: PixelSize,
   target: PixelSize,
+  nativeDisplay?: PixelSize,
 ): boolean {
+  if (
+    nativeDisplay &&
+    Math.abs(source.width - nativeDisplay.width) <= 1 &&
+    Math.abs(source.height - nativeDisplay.height) <= 1
+  ) {
+    return false;
+  }
   return source.width >= target.width && source.height >= target.height;
 }

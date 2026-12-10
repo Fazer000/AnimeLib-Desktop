@@ -13,7 +13,7 @@ interface UpscalePageProps {
   onBack: () => void;
 }
 
-/** Выбор уровня улучшения картинки и показ замера нагрузки. */
+/** Выбор режима, обработки без увеличения и показа нагрузки. */
 function UpscalePage({ controls, onBack }: UpscalePageProps) {
   return (
     <Box>
@@ -42,6 +42,11 @@ function UpscalePage({ controls, onBack }: UpscalePageProps) {
       {controls.supported && controls.mode !== 'off' && (
         <>
           <Divider />
+          <ToggleRow
+            title="Обработка при совпадающем разрешении"
+            checked={controls.allowNativeResolution}
+            onChange={controls.onAllowNativeResolutionChange}
+          />
           <ToggleRow
             title="Показывать нагрузку"
             checked={controls.showStats}

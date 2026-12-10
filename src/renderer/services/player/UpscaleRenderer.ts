@@ -10,7 +10,11 @@ import {
   UpscalePreset,
 } from '../../../constants';
 import FrameTimeMeter from '../../utils/FrameTimeMeter';
-import { PixelSize, shouldBypassUpscale } from '../../utils/upscaleGeometry';
+import {
+  getCanvasPixelSize,
+  PixelSize,
+  shouldBypassUpscale,
+} from '../../utils/upscaleGeometry';
 import { createLogger } from '../../../shared/logger';
 import {
   getFrameBudgetMs,
@@ -104,6 +108,8 @@ export default class UpscaleRenderer {
   private targetSize: PixelSize = { width: 0, height: 0 };
 
   private preset: UpscalePreset = 'balanced';
+
+  private allowNativeResolution = false;
 
   private warmupLeft: number = 0;
 
@@ -252,6 +258,14 @@ export default class UpscaleRenderer {
     if (preset === this.preset) return;
 
     this.preset = preset;
+    this.requestRedraw();
+  }
+
+  /** Перерисовывает кадр с учётом обработки при совпадении с экраном. */
+  public setAllowNativeResolution(enabled: boolean): void {
+    if (enabled === this.allowNativeResolution) return;
+
+    this.allowNativeResolution = enabled;
     this.requestRedraw();
   }
 
@@ -429,7 +443,10 @@ export default class UpscaleRenderer {
     }
 
     const sourceSize = { width: video.videoWidth, height: video.videoHeight };
-    if (shouldBypassUpscale(sourceSize, this.targetSize)) {
+    const display = this.allowNativeResolution
+      ? getCanvasPixelSize(window.screen, window.devicePixelRatio)
+      : undefined;
+    if (shouldBypassUpscale(sourceSize, this.targetSize, display)) {
       this.reportBypass(sourceSize);
       return;
     }
@@ -482,7 +499,7 @@ export default class UpscaleRenderer {
     }
   }
 
-  /** Исходник не меньше вывода: кадр не обрабатывается, видно обычное видео */
+  /** Показывает обычное видео и сообщает, что обработка пропущена. */
   private reportBypass(sourceSize: PixelSize): void {
     this.setFrameVisible(false);
 

@@ -51,6 +51,39 @@ describe('getCanvasPixelSize', () => {
 });
 
 describe('shouldBypassUpscale', () => {
+  const fullHd = { width: 1920, height: 1080 };
+  const windowSize = { width: 1600, height: 900 };
+
+  it('при совпадении разрешений обработка по умолчанию пропускается', () => {
+    expect(shouldBypassUpscale(fullHd, fullHd)).toBe(true);
+  });
+
+  it('с включённой настройкой обрабатывает видео в разрешении экрана', () => {
+    expect(shouldBypassUpscale(fullHd, fullHd, fullHd)).toBe(false);
+    expect(shouldBypassUpscale(fullHd, windowSize, fullHd)).toBe(false);
+  });
+
+  it('учитывает округление физического размера экрана при дробном масштабе', () => {
+    const display = getCanvasPixelSize({ width: 1707, height: 960 }, 1.5);
+
+    expect(
+      shouldBypassUpscale({ width: 2560, height: 1440 }, windowSize, display),
+    ).toBe(false);
+  });
+
+  it('сохраняет ограничение для других разрешений видео', () => {
+    expect(
+      shouldBypassUpscale({ width: 3840, height: 2160 }, windowSize, fullHd),
+    ).toBe(true);
+    expect(
+      shouldBypassUpscale(
+        { width: 1920, height: 800 },
+        { width: 1600, height: 667 },
+        fullHd,
+      ),
+    ).toBe(true);
+  });
+
   it('4K на 1440p — обработка не нужна', () => {
     expect(
       shouldBypassUpscale(

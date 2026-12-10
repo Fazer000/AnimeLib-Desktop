@@ -24,9 +24,11 @@ export interface UpscaleSettingsState {
   mode: UpscaleMode;
   activePreset: UpscalePreset | null;
   showStats: boolean;
+  allowNativeResolution: boolean;
   failed: boolean;
   setMode: (mode: UpscaleMode) => void;
   setShowStats: (show: boolean) => void;
+  setAllowNativeResolution: (enabled: boolean) => void;
   reportStats: (stats: UpscaleStats) => void;
   reportFailure: () => void;
 }
@@ -45,6 +47,10 @@ export function useUpscaleSettings(): UpscaleSettingsState {
   );
   const [showStats, setShowStats] = usePersistedFlag(
     'playerUpscaleShowStats',
+    false,
+  );
+  const [allowNativeResolution, setAllowNativeResolution] = usePersistedFlag(
+    'playerUpscaleAllowNativeResolution',
     false,
   );
   const [failed, setFailed] = useState<boolean>(false);
@@ -91,9 +97,11 @@ export function useUpscaleSettings(): UpscaleSettingsState {
     mode,
     activePreset,
     showStats,
+    allowNativeResolution,
     failed,
     setMode,
     setShowStats,
+    setAllowNativeResolution,
     reportStats,
     reportFailure,
   };

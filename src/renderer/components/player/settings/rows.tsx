@@ -119,11 +119,12 @@ export function ToggleRow({
       sx={NAV_ITEM_SX}
     >
       <Box sx={ROW_SX}>
-        <Box sx={{ flex: 1 }}>
-          <Typography variant="body2" sx={TITLE_SX}>
-            {title}
-          </Typography>
-        </Box>
+        <Typography
+          variant="body2"
+          sx={{ ...TITLE_SX, flex: 1, minWidth: 0, whiteSpace: 'normal' }}
+        >
+          {title}
+        </Typography>
         <Switch
           checked={checked}
           onClick={stop}
@@ -131,7 +132,7 @@ export function ToggleRow({
             e.stopPropagation();
             onChange(e.target.checked);
           }}
-          sx={switchSx}
+          sx={{ ...switchSx, flexShrink: 0 }}
           size="small"
         />
       </Box>

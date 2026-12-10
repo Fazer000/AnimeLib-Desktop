@@ -25,6 +25,7 @@ interface UpscaleLayerProps {
     | { current: HTMLVideoElement | null };
   preset: UpscalePreset | null;
   showStats: boolean;
+  allowNativeResolution: boolean;
   onStats: (stats: UpscaleStats) => void;
   onFailure: () => void;
   onFrameVisibilityChange: (visible: boolean) => void;
@@ -35,6 +36,7 @@ function UpscaleLayer({
   videoRef,
   preset,
   showStats,
+  allowNativeResolution,
   onStats,
   onFailure,
   onFrameVisibilityChange,
@@ -144,6 +146,10 @@ function UpscaleLayer({
   useEffect(() => {
     if (preset) rendererRef.current?.setPreset(preset);
   }, [active, preset]);
+
+  useEffect(() => {
+    rendererRef.current?.setAllowNativeResolution(allowNativeResolution);
+  }, [active, allowNativeResolution]);
 
   if (!active) return null;
 

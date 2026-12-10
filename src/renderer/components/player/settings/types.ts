@@ -15,8 +15,10 @@ export interface UpscaleControls {
   activePreset: UpscalePreset | null;
   failed: boolean;
   showStats: boolean;
+  allowNativeResolution: boolean;
   onModeChange: (mode: UpscaleMode) => void;
   onShowStatsChange: (show: boolean) => void;
+  onAllowNativeResolutionChange: (enabled: boolean) => void;
 }
 
 export interface AutoSkipSettings {

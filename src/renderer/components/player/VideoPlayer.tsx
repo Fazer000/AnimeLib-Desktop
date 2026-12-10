@@ -275,8 +275,10 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
         activePreset: upscale.activePreset,
         failed: upscale.failed,
         showStats: upscale.showStats,
+        allowNativeResolution: upscale.allowNativeResolution,
         onModeChange: upscale.setMode,
         onShowStatsChange: upscale.setShowStats,
+        onAllowNativeResolutionChange: upscale.setAllowNativeResolution,
       }),
       [
         upscaleSupported,
@@ -284,8 +286,10 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
         upscale.activePreset,
         upscale.failed,
         upscale.showStats,
+        upscale.allowNativeResolution,
         upscale.setMode,
         upscale.setShowStats,
+        upscale.setAllowNativeResolution,
       ],
     );
 
@@ -1088,6 +1092,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
               : upscale.activePreset
           }
           showStats={upscale.showStats}
+          allowNativeResolution={upscale.allowNativeResolution}
           onStats={upscale.reportStats}
           onFailure={upscale.reportFailure}
           onFrameVisibilityChange={setUpscaleCovering}
