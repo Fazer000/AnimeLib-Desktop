@@ -1,4 +1,5 @@
 import { VideoStateManager } from '../renderer/services/player/VideoStateManager';
+import type { BufferedRanges } from '../renderer/utils/bufferAhead';
 
 /** Минимальный дубль video: только то, чем пользуется менеджер. */
 class FakeVideo {
@@ -12,8 +13,9 @@ class FakeVideo {
 
   playbackRate = 1;
 
-  buffered = {
+  buffered: BufferedRanges = {
     length: 0,
+    start: () => 0,
     end: () => 0,
   };
 
@@ -45,7 +47,16 @@ class FakeVideo {
   }
 
   setBuffered(end: number) {
-    this.buffered = { length: 1, end: () => end };
+    this.setRanges([0, end]);
+  }
+
+  /** Задаёт диапазоны, доступные элементу видео. */
+  setRanges(...pairs: Array<[number, number]>) {
+    this.buffered = {
+      length: pairs.length,
+      start: (index) => pairs[index][0],
+      end: (index) => pairs[index][1],
+    };
   }
 }
 
@@ -131,7 +142,7 @@ describe('VideoStateManager: канал времени', () => {
     jest.useRealTimers();
   });
 
-  it('буфер сохраняется, когда элемент его не сообщает', () => {
+  it('очищает полосу, когда элемент больше не сообщает о буфере', () => {
     jest.useFakeTimers();
     const onTimeUpdate = jest.fn();
     const { video } = attach({ onTimeUpdate });
@@ -140,12 +151,47 @@ describe('VideoStateManager: канал времени', () => {
     video.emit('timeupdate');
 
     jest.advanceTimersByTime(200);
-    video.buffered = { length: 0, end: () => 0 };
+    video.setRanges();
     video.currentTime = 10;
     video.emit('timeupdate');
 
-    expect(onTimeUpdate).toHaveBeenLastCalledWith(10, 50);
+    expect(onTimeUpdate).toHaveBeenLastCalledWith(10, 0);
     jest.useRealTimers();
+  });
+
+  it('останавливает полосу перед разрывом и обновляет её во время ожидания', () => {
+    const onTimeUpdate = jest.fn();
+    const { video } = attach({ onTimeUpdate });
+    video.currentTime = 9;
+    video.setRanges([0, 10], [50, 90]);
+    video.emit('timeupdate');
+    expect(onTimeUpdate).toHaveBeenLastCalledWith(9, 10);
+
+    video.currentTime = 10;
+    video.emit('waiting');
+    expect(onTimeUpdate).toHaveBeenLastCalledWith(10, 0);
+
+    video.setRanges([0, 14], [50, 90]);
+    video.emit('progress');
+    expect(onTimeUpdate).toHaveBeenLastCalledWith(10, 14);
+    const calls = onTimeUpdate.mock.calls.length;
+    video.emit('progress');
+    expect(onTimeUpdate).toHaveBeenCalledTimes(calls);
+  });
+
+  it('пересчитывает буфер сразу после перемотки в незагруженное место', () => {
+    const onTimeUpdate = jest.fn();
+    const { video, manager } = attach({ onTimeUpdate });
+    video.duration = 100;
+    video.emit('loadedmetadata');
+    video.setRanges([0, 10], [50, 90]);
+    video.emit('progress');
+    manager.seekTo(49.9);
+    expect(onTimeUpdate).toHaveBeenLastCalledWith(49.9, 0);
+
+    video.currentTime = 55;
+    video.emit('seeking');
+    expect(onTimeUpdate).toHaveBeenLastCalledWith(55, 90);
   });
 });
 

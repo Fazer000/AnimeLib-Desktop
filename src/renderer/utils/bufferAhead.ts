@@ -11,11 +11,15 @@ const GAP_TOLERANCE = 0.25;
 /**
  * Сколько секунд загружено вперёд от позиции воспроизведения
  */
-export function bufferedAhead(ranges: BufferedRanges, time: number): number {
+export function bufferedAhead(
+  ranges: BufferedRanges,
+  time: number,
+  gapTolerance = GAP_TOLERANCE,
+): number {
   for (let index = 0; index < ranges.length; index += 1) {
     const start = ranges.start(index);
     const end = ranges.end(index);
-    if (time >= start - GAP_TOLERANCE && time <= end) {
+    if (time >= start - gapTolerance && time <= end) {
       return Math.max(0, end - time);
     }
   }

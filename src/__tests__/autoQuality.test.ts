@@ -155,6 +155,11 @@ describe('bufferedAhead', () => {
     expect(bufferedAhead(ranges([0, 10]), 15)).toBe(0);
     expect(bufferedAhead(ranges(), 3)).toBe(0);
   });
+
+  it('без допуска не засчитывает даже короткий разрыв перед диапазоном', () => {
+    expect(bufferedAhead(ranges([20, 50]), 19.9)).toBeCloseTo(30.1);
+    expect(bufferedAhead(ranges([20, 50]), 19.9, 0)).toBe(0);
+  });
 });
 
 describe('подписи меню', () => {

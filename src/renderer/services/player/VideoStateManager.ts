@@ -1,4 +1,5 @@
 import { createLogger } from '../../../shared/logger';
+import { bufferedAhead } from '../../utils/bufferAhead';
 
 const log = createLogger('VideoStateManager');
 
@@ -71,6 +72,10 @@ export class VideoStateManager {
     this.addListener('play', () => this.handlePlay());
     this.addListener('pause', () => this.handlePause());
     this.addListener('timeupdate', () => this.handleTimeUpdate());
+    this.addListener('progress', () => this.syncTime());
+    this.addListener('seeking', () => this.syncTime());
+    this.addListener('seeked', () => this.syncTime());
+    this.addListener('emptied', () => this.syncTime());
     this.addListener('volumechange', () => this.handleVolumeChange());
     this.addListener('loadedmetadata', () => this.handleLoadedMetadata());
     this.addListener('waiting', () => this.handleWaiting());
@@ -130,24 +135,36 @@ export class VideoStateManager {
       return;
     }
     this.lastTimeUpdate = now;
+    this.syncTime(true);
+  }
 
+  /** Обновляет время и полосу, даже если воспроизведение остановилось. */
+  private syncTime(emitUnchanged = false): void {
+    if (!this.videoElement) return;
     const currentTime = this.videoElement.currentTime || 0;
     const duration = this.videoElement.duration || 0;
-
-    let { buffered } = this.state;
-    if (this.videoElement.buffered.length > 0) {
-      buffered =
-        this.videoElement.buffered.end(this.videoElement.buffered.length - 1) ||
-        0;
-    }
-
-    this.state = { ...this.state, currentTime, buffered, duration };
-    this.emitTimeUpdate();
+    this.updatePlaybackTime(currentTime, duration, emitUnchanged);
 
     if (duration !== this.lastEmittedDuration) {
       this.lastEmittedDuration = duration;
       this.config.onStateChange?.({ duration });
     }
+  }
+
+  /** Показывает только непрерывный буфер от текущей позиции. */
+  private updatePlaybackTime(
+    currentTime: number,
+    duration: number,
+    emitUnchanged: boolean,
+  ): void {
+    if (!this.videoElement) return;
+    const ahead = bufferedAhead(this.videoElement.buffered, currentTime, 0);
+    const buffered = ahead > 0 ? currentTime + ahead : 0;
+    const changed =
+      currentTime !== this.state.currentTime ||
+      buffered !== this.state.buffered;
+    this.state = { ...this.state, currentTime, buffered, duration };
+    if (changed || emitUnchanged) this.emitTimeUpdate();
   }
 
   private emitTimeUpdate(): void {
@@ -178,11 +195,13 @@ export class VideoStateManager {
 
   private handleWaiting(): void {
     log.debug('Video waiting/buffering');
+    this.syncTime();
     this.updateState({ isBuffering: true });
   }
 
   private handleCanPlay(): void {
     log.debug('Can play');
+    this.syncTime();
     this.updateState({ isBuffering: false });
   }
 
@@ -262,8 +281,7 @@ export class VideoStateManager {
 
     if (!Number.isNaN(time) && time >= 0 && time <= this.state.duration) {
       this.videoElement.currentTime = time;
-      this.state = { ...this.state, currentTime: time };
-      this.emitTimeUpdate();
+      this.updatePlaybackTime(time, this.state.duration, true);
     }
   }
 
