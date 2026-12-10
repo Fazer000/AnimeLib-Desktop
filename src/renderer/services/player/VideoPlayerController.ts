@@ -513,7 +513,9 @@ export class VideoPlayerController {
     this.qualityPreload?.abort();
     this.qualityPreload = null;
 
+    const wasLoading = this.shakaManager.getIsLoading();
     const canPreload =
+      !wasLoading &&
       qualityOption.type !== 'hls' &&
       !qualityOption.src.startsWith(`${OFFLINE_SCHEME}://`);
 
@@ -534,13 +536,19 @@ export class VideoPlayerController {
     const onlinePlayer = !this.currentPlayerData?.offlineAnimeId;
     beforeSwitch?.();
     if (onlinePlayer) this.offlineGuard.reset();
+    if (wasLoading) {
+      await this.shakaManager.detachSource();
+      if (token !== this.qualitySwitchToken) return false;
+    }
 
     const loaded = await this.shakaManager.loadVideo(
       qualityOption,
-      state.currentTime || 0,
-      state.isPlaying,
+      state.currentTime || this.savedTime,
+      state.isPlaying || this.shouldAutoPlay,
     );
     if (token !== this.qualitySwitchToken) return false;
+    this.savedTime = 0;
+    this.shouldAutoPlay = false;
     if (loaded && onlinePlayer) this.updatePlaybackSource(qualityOption);
     return loaded;
   }

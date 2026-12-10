@@ -75,7 +75,6 @@ interface TimeCode {
 
 interface VideoControlsProps {
   isPlaying: boolean;
-  isLoading: boolean;
   timeStore: PlaybackTimeStore;
   duration: number;
   volume: number;
@@ -159,7 +158,6 @@ interface VideoControlsProps {
 /** Контролы видеоплеера */
 function VideoControls({
   isPlaying,
-  isLoading,
   timeStore,
   duration,
   volume,
@@ -539,7 +537,6 @@ function VideoControls({
         >
           <PlaybackControls
             isPlaying={isPlaying}
-            isLoading={isLoading}
             timeStore={timeStore}
             duration={duration}
             skipTime={skipTime}
@@ -596,6 +593,7 @@ function VideoControls({
 
             <ControlTooltip title="Настройки">
               <IconButton
+                aria-label="Настройки"
                 onClick={handleSettingsMenuOpen}
                 sx={{
                   color: 'white',

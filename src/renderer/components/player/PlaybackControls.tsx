@@ -42,7 +42,6 @@ function CurrentTime({ timeStore }: { timeStore: PlaybackTimeStore }) {
 
 interface PlaybackControlsProps {
   isPlaying: boolean;
-  isLoading: boolean;
   timeStore: PlaybackTimeStore;
   duration: number;
   skipTime: number;
@@ -55,7 +54,6 @@ interface PlaybackControlsProps {
  */
 function PlaybackControls({
   isPlaying,
-  isLoading,
   timeStore,
   duration,
   skipTime,
@@ -94,7 +92,7 @@ function PlaybackControls({
               e.stopPropagation();
               onSkipForward(skipTime);
             }}
-            disabled={isLoading}
+            disabled={!(duration > 0)}
             sx={{
               color: 'white',
               padding: 0.5,

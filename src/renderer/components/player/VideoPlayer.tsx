@@ -97,6 +97,7 @@ interface TimeCode {
 }
 
 const EMPTY_TIMECODE: TimeCode[] = [];
+const PLAYER_STATUS_LAYER_Z_INDEX = 799;
 
 interface VideoPlayerProps {
   onError: (error: string) => void;
@@ -297,6 +298,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
     });
     const autoQualitySwitchRef = useRef<(quality: string) => void>(() => {});
     const [isLoading, setIsLoading] = useState<boolean>(false);
+    const isVideoPending =
+      Boolean(currentPlayerData) && (isLoading || videoState.isBuffering);
 
     const [subtitleTracks, setSubtitleTracks] = useState<SubtitleTrack[]>([]);
     const [subtitleCues, setSubtitleCues] = useState<SubtitleCue[]>([]);
@@ -318,6 +321,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
           onStateChange: (state) => setUIState(state),
         }),
     );
+    const controlsVisible = uiState.showControls || isVideoPending;
 
     const [autoplayManager] = useState(
       () =>
@@ -578,8 +582,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
     }, [videoState.isPlaying, uiStateManager, onPlayingChange]);
 
     useEffect(() => {
-      onControlsVisibilityChange?.(uiState.showControls);
-    }, [uiState.showControls, onControlsVisibilityChange]);
+      onControlsVisibilityChange?.(controlsVisible);
+    }, [controlsVisible, onControlsVisibilityChange]);
 
     useEffect(() => {
       if (videoState.isPlaying) {
@@ -987,6 +991,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       !videoState.isPlaying &&
       !isLoading &&
       !videoState.isBuffering;
+    const showCenterIcon =
+      uiState.showCenterIcon && !showInitialPlayButton && !isVideoPending;
 
     // @ts-ignore
     return (
@@ -1005,7 +1011,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
           borderRadius: uiState.isFullscreen
             ? PLAYER_FULLSCREEN_RADIUS
             : PLAYER_BORDER_RADIUS,
-          cursor: uiState.showControls ? 'default' : 'none',
+          cursor: controlsVisible ? 'default' : 'none',
           transition: `border-radius ${PLAYER_FULLSCREEN_TRANSITION}ms ${PLAYER_FULLSCREEN_EASING}`,
           animation: fullscreenAnimation,
           '@keyframes playerFullscreenEnter': {
@@ -1037,7 +1043,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       >
         <AnimeInfoComponent
           animeInfo={animeInfo}
-          show={uiState.showControls}
+          show={controlsVisible}
           episodeName={episodeName || ''}
           episodeNumber={
             episodes[currentEpisodeIndex]
@@ -1139,8 +1145,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: customColors.pageColor,
-              zIndex: 999,
-              cursor: 'inherit',
+              zIndex: PLAYER_STATUS_LAYER_Z_INDEX,
+              pointerEvents: 'none',
             }}
           >
             <Typography
@@ -1153,28 +1159,30 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
           </Box>
         )}
 
-        {(isLoading || videoState.isBuffering) &&
-          currentPlayerData &&
-          (!frameFrozen || slowSwitch) && (
-            <Box
-              sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: 'rgba(28, 28, 28, 0.7)',
-                zIndex: 1000,
-                backdropFilter: 'blur(2px)',
-                cursor: 'inherit',
-              }}
-            >
-              <CircularProgress size={50} sx={{ color: 'white' }} />
-            </Box>
-          )}
+        {isVideoPending && (!frameFrozen || slowSwitch) && (
+          <Box
+            sx={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: `rgba(${customColors.onVideoSurfaceRgb}, 0.7)`,
+              zIndex: PLAYER_STATUS_LAYER_Z_INDEX,
+              backdropFilter: 'blur(2px)',
+              pointerEvents: 'none',
+            }}
+          >
+            <CircularProgress
+              aria-label="Загрузка видео"
+              size={50}
+              sx={{ color: customColors.onVideoColor }}
+            />
+          </Box>
+        )}
 
         {showInitialPlayButton && (
           <Box
@@ -1213,7 +1221,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
           </Box>
         )}
 
-        {uiState.showCenterIcon && !showInitialPlayButton && (
+        {showCenterIcon && (
           <Box
             sx={{
               position: 'absolute',
@@ -1281,7 +1289,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
           currentEpisodeIndex={currentEpisodeIndex}
           totalEpisodes={episodes.length}
           onEpisodeSelect={onEpisodeSelectWithAutoplay || onEpisodeSelect}
-          showControls={uiState.showControls}
+          showControls={controlsVisible}
           episodes={episodes}
         />
 
@@ -1296,16 +1304,15 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
             />
           )}
 
-        {uiState.showControls && (
+        {controlsVisible && (
           <VideoControls
             isPlaying={videoState.isPlaying}
-            isLoading={isLoading}
             timeStore={timeStore}
             duration={videoState.duration}
             volume={videoState.volume}
             isMuted={videoState.isMuted}
             isFullscreen={uiState.isFullscreen}
-            showControls={uiState.showControls}
+            showControls={controlsVisible}
             onMenuOpenChange={handleMenuOpenChange}
             onSaveBookmark={handleSaveBookmark}
             hasBookmark={hasBookmark}
@@ -1358,7 +1365,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
           <ControlsEpisodeSlider
             episodes={episodes}
             currentEpisodeIndex={currentEpisodeIndex}
-            showEpisodes={uiState.showControls && uiState.showEpisodesList}
+            showEpisodes={controlsVisible && uiState.showEpisodesList}
             onEpisodeSelect={onEpisodeSelect}
             bookmarkedEpisodeId={bookmarkedEpisodeId}
           />
