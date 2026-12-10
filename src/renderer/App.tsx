@@ -14,7 +14,11 @@ import WebView from './pages/WebViewPage';
 import type { WebViewPageRef } from './pages/WebViewPage';
 import PlayerPage from './pages/PlayerPage';
 import { buildAnimePageUrl, getHomeUrl } from './utils/urlHelpers';
-import { findLibSiteByUrl, libSiteHomeUrl } from './utils/libSites';
+import {
+  findLibSiteByUrl,
+  libSiteHomeUrl,
+  libSiteMirrorUrl,
+} from './utils/libSites';
 import {
   readStartSite,
   saveSiteMirror,
@@ -202,6 +206,10 @@ function App() {
 
   const handleSelectMirror = useCallback((site: LibSite, mirror: string) => {
     saveSiteMirror(site, mirror);
+    const webView = webViewRef.current;
+    if (!webView) return;
+
+    webView.navigateTo(libSiteMirrorUrl(webView.getCurrentUrl(), site, mirror));
   }, []);
 
   const handlePlayFromLibrary = useCallback(

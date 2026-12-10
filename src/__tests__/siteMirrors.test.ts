@@ -14,6 +14,7 @@ import {
 import {
   findLibSite,
   libSiteHomeUrl,
+  libSiteMirrorUrl,
   libSitePageUrl,
   libTitlePageUrl,
 } from '../renderer/utils/libSites';
@@ -119,6 +120,37 @@ describe('выбор зеркала', () => {
     expect(libSiteHomeUrl(yaoi, A, homes)).toBe('https://slashlib.me/');
     expect(libSiteHomeUrl(anime, A, homes)).toBe(A);
   });
+});
+
+describe('переход на зеркало', () => {
+  it('сохраняет путь, параметры и якорь текущей страницы', () => {
+    expect(
+      libSiteMirrorUrl(
+        'https://v5.animelib.org/ru/anime/1--a/watch?episode=42#comments',
+        anime,
+        anime.mirrors[0],
+      ),
+    ).toBe('https://animelib.org/ru/anime/1--a/watch?episode=42#comments');
+  });
+
+  it('переносит страницу чтения MangaLIB на другое зеркало', () => {
+    expect(
+      libSiteMirrorUrl(
+        'https://mangalib.me/ru/manga/1--a/read/v1/c2?page=3',
+        manga,
+        manga.mirrors[1],
+      ),
+    ).toBe('https://mangalib.org/ru/manga/1--a/read/v1/c2?page=3');
+  });
+
+  it.each(['https://v5.animelib.org/ru/anime/1--a', 'about:blank', ''])(
+    'открывает главную зеркала со страницы другого сайта или без адреса (%s)',
+    (pageUrl) => {
+      expect(libSiteMirrorUrl(pageUrl, yaoi, yaoi.mirrors[1])).toBe(
+        yaoi.mirrors[1],
+      );
+    },
+  );
 });
 
 describe('базовый сайт', () => {

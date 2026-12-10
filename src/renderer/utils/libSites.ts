@@ -33,6 +33,18 @@ export function findLibSiteByUrl(
   }
 }
 
+/** Переносит текущую страницу на зеркало или открывает его главную. */
+export function libSiteMirrorUrl(
+  pageUrl: string,
+  site: LibSite,
+  mirror: string,
+): string {
+  if (findLibSiteByUrl(pageUrl)?.siteId !== site.siteId) return mirror;
+
+  const { pathname, search, hash } = new URL(pageUrl);
+  return `${new URL(mirror).origin}${pathname}${search}${hash}`;
+}
+
 /**
  * Главная сайта на выбранном зеркале; у AnimeLib — адрес из настроек
  */
