@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Box, Slider, Typography, useTheme } from '@mui/material';
 import { SECTION_LABEL_SX } from './styles';
 import { SETTINGS_MENU_PADDING_X } from '../../../../constants';
@@ -15,7 +15,7 @@ interface SettingSliderProps {
 }
 
 /**
- * Шкала настройки с подписью текущего значения и делениями
+ * Шкала настройки с делениями и управлением колесом.
  */
 function SettingSlider({
   label,
@@ -28,6 +28,27 @@ function SettingSlider({
   onChange,
 }: SettingSliderProps) {
   const { customColors } = useTheme().palette;
+  const sliderRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const slider = sliderRef.current;
+    if (!slider) return undefined;
+
+    const handleWheel = (event: WheelEvent) => {
+      if (!event.deltaY || event.ctrlKey || event.shiftKey) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      const next = Math.min(
+        max,
+        Math.max(min, value - Math.sign(event.deltaY) * step),
+      );
+      if (next !== value) onChange(next);
+    };
+
+    slider.addEventListener('wheel', handleWheel, { passive: false });
+    return () => slider.removeEventListener('wheel', handleWheel);
+  }, [value, min, max, step, onChange]);
 
   return (
     <Box sx={{ px: SETTINGS_MENU_PADDING_X, pt: 1, pb: 0.25 }}>
@@ -51,6 +72,8 @@ function SettingSlider({
       </Box>
 
       <Slider
+        ref={sliderRef}
+        aria-label={label}
         value={value}
         min={min}
         max={max}
