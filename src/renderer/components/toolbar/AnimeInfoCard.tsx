@@ -184,9 +184,9 @@ function AnimeInfoCard({
           onClick={onClick}
           sx={{
             display: 'flex',
-            gap: 3,
+            gap: 'clamp(12px, 1.25vw, 24px)',
             alignItems: 'center',
-            minWidth: ANIME_CARD_MIN_WIDTH,
+            minWidth: `min(100%, ${ANIME_CARD_MIN_WIDTH})`,
             maxWidth: ANIME_CARD_MAX_WIDTH,
             padding: 1,
             borderRadius: 2,
@@ -244,6 +244,7 @@ function AnimeInfoCard({
                 WebkitBoxOrient: 'vertical',
                 WebkitLineClamp: 2,
                 overflow: 'hidden',
+                overflowWrap: 'anywhere',
               }}
             >
               {animeInfo.rus_name || animeInfo.name}
@@ -252,15 +253,17 @@ function AnimeInfoCard({
             <Box
               sx={{
                 display: 'flex',
-                gap: 2,
+                columnGap: 'clamp(8px, 0.84vw, 16px)',
+                rowGap: 0.5,
                 flexWrap: 'wrap',
                 alignItems: 'center',
+                fontSize: 'clamp(0.75rem, 0.9vw, 0.875rem)',
               }}
             >
               <Typography
                 sx={{
                   color: `rgba(${customColors.onSurfaceRgb}, 0.6)`,
-                  fontSize: '0.875rem',
+                  fontSize: 'inherit',
                 }}
               >
                 {animeInfo.type.label}
@@ -281,7 +284,7 @@ function AnimeInfoCard({
                     animeInfo.status.id === 2
                       ? customColors.successColor
                       : customColors.warningColor,
-                  fontSize: '0.875rem',
+                  fontSize: 'inherit',
                   fontWeight: 500,
                 }}
               >
@@ -300,7 +303,7 @@ function AnimeInfoCard({
               <Typography
                 sx={{
                   color: `rgba(${customColors.onSurfaceRgb}, 0.6)`,
-                  fontSize: '0.875rem',
+                  fontSize: 'inherit',
                 }}
               >
                 {animeInfo.releaseDateString}
@@ -341,7 +344,15 @@ function AnimeInfoCard({
               animeInfo={animeInfo}
               active={isVisible}
               trailing={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 1.5,
+                    maxWidth: '100%',
+                  }}
+                >
                   <AnimeRatingButton
                     animeId={animeInfo.id}
                     rating={animeInfo.rating}

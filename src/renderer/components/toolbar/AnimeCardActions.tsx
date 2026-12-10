@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, useTheme } from '@mui/material';
+import { Box } from '@mui/material';
 import { animeApi, AnimeInfo } from '../../api/animeApi';
 import { useAnimeBookmarkFolder } from '../../hooks/useAnimeBookmarkFolder';
 import { useAnimeSubscriptions } from '../../hooks/useAnimeSubscriptions';
@@ -18,7 +18,6 @@ function AnimeCardActions({
   active,
   trailing = null,
 }: AnimeCardActionsProps) {
-  const { customColors } = useTheme().palette;
   const authorized = Boolean(animeApi.getCurrentUserId());
   const slug = authorized ? animeInfo.slug_url : null;
   const folder = useAnimeBookmarkFolder(slug, active);
@@ -30,7 +29,8 @@ function AnimeCardActions({
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
-        gap: 1,
+        columnGap: 2,
+        rowGap: 1,
         mt: 0.5,
       }}
     >
@@ -40,24 +40,16 @@ function AnimeCardActions({
           onClick={(event) => event.stopPropagation()}
           sx={{
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
             gap: 1,
             minWidth: 0,
+            maxWidth: '100%',
             cursor: 'default',
           }}
         >
           <SubscriptionButton state={subscriptions} />
           <BookmarkFolderButton state={folder} />
-          {trailing && (
-            <Box
-              sx={{
-                width: '1px',
-                height: 20,
-                mx: 0.5,
-                backgroundColor: customColors.lineColor,
-              }}
-            />
-          )}
         </Box>
       )}
       {trailing}

@@ -96,7 +96,10 @@ function BookmarkFolderButton({ state }: BookmarkFolderButtonProps) {
 
   return (
     <>
-      <Box ref={anchorRef} sx={{ display: 'inline-flex', minWidth: 0 }}>
+      <Box
+        ref={anchorRef}
+        sx={{ display: 'inline-flex', minWidth: 0, maxWidth: '100%' }}
+      >
         <Button
           disabled={!loaded || busy}
           onClick={handleMainClick}

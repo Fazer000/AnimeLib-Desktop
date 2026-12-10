@@ -82,17 +82,17 @@ export const ANIME_CARD_MIN_WIDTH = '25vw';
 /**
  * Верхняя граница ширины карточки аниме
  */
-export const ANIME_CARD_MAX_WIDTH = '50vw';
+export const ANIME_CARD_MAX_WIDTH = 'min(100%, clamp(900px, 50vw, 1280px))';
 
 /**
  * Ширина обложки в карточке аниме
  */
-export const ANIME_CARD_COVER_WIDTH = 'clamp(100px, 7.4vw, 127px)';
+export const ANIME_CARD_COVER_WIDTH = 'clamp(72px, 7.4vw, 127px)';
 
 /**
  * Высота обложки в карточке аниме
  */
-export const ANIME_CARD_COVER_HEIGHT = 'clamp(150px, 11.1vw, 190px)';
+export const ANIME_CARD_COVER_HEIGHT = `calc(${ANIME_CARD_COVER_WIDTH} * 1.5)`;
 
 /**
  * Кегль названия аниме в карточке
