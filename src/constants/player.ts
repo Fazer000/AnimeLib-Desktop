@@ -501,8 +501,9 @@ export type RelatedTab = (typeof RELATED_TABS)[number];
 /**
  * API Shikimori: отсюда берётся франшиза для хронологии, одним запросом
  */
-export const SHIKIMORI_API_URL = 'https://shikimori.io/api';
-export const SHIKIMORI_TIMEOUT_MS = 10000;
+export const SHIKIMORI_API_URL = 'https://shikimori.co/api';
+export const SHIKIMORI_MIRROR_API_URL = 'https://shikimori.io/api';
+export const SHIKIMORI_TIMEOUT_MS = 5000;
 
 /** Сколько оценок Shikimori держать в памяти. */
 export const SHIKIMORI_RATING_CACHE_LIMIT = 100;
